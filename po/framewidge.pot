@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 16:33+0000\n"
+"POT-Creation-Date: 2026-12-22 17:13+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -121,25 +121,26 @@ msgstr ""
 msgid "Fan Calibration"
 msgstr ""
 
+msgid "The service stopped it."
+msgstr ""
+
 msgid ""
-"Calibrate to enable accurate RPM overlay.\n"
-"This takes about a minute and will spin the fan at different speeds.\n"
-"Your current fan settings will be restored after calibration."
+"Measures how fast the fans turn at which duty; the Fan tab then shows the "
+"speed beside the duty.\n"
+"It takes up to a minute and gets loud. After it, or when you close this, "
+"your fan settings apply again."
 msgstr ""
 
-msgid "Start Calibration"
-msgstr ""
-
-msgid "Starting calibration..."
+msgid "Not measured: %1"
 msgstr ""
 
 msgid "Testing %1% duty..."
 msgstr ""
 
-msgid "Saving calibration..."
+msgid "Starting calibration..."
 msgstr ""
 
-msgid "Done!"
+msgid "Start Calibration"
 msgstr ""
 
 msgid "Style:"
@@ -341,10 +342,16 @@ msgstr ""
 msgid "Curve"
 msgstr ""
 
-msgid "All"
+msgid "Duty:"
 msgstr ""
 
-msgid "Duty:"
+msgid "%1% ≈ %2 RPM"
+msgstr ""
+
+msgid "Measure speeds again…"
+msgstr ""
+
+msgid "Measure speeds…"
 msgstr ""
 
 msgid "Hysteresis (°C):"
@@ -403,6 +410,12 @@ msgstr ""
 msgid ""
 "The service switches to this preset when the laptop is plugged in or "
 "unplugged, also while the widget is closed."
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+msgid "Own settings for this fan"
 msgstr ""
 
 msgid "CPU temperature: %1 °C"

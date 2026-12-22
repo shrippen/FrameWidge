@@ -11,6 +11,7 @@
 //! Runs as root (systemd): `framework_tool` needs it for the EC.
 
 mod battery;
+mod calibration;
 mod config;
 mod control;
 mod dbus;
@@ -50,6 +51,7 @@ const USAGE: &str = "usage: framewidged [--session] [--state-dir DIR] [--framewo
 pub struct App {
     pub tool: tool::Tool,
     pub full_charge: battery::FullCharge,
+    pub calibration: calibration::Board,
     sysfs: sysfs::Sysfs,
     history: Mutex<telemetry::History>,
     config: RwLock<Config>,
@@ -158,6 +160,7 @@ fn main() -> ExitCode {
     let app = Arc::new(App {
         tool,
         full_charge: battery::FullCharge::default(),
+        calibration: calibration::Board::default(),
         sysfs: sysfs::Sysfs::new(&args.sysfs),
         history: Mutex::new(telemetry::History::default()),
         config: RwLock::new(store.load(&args.legacy_config)),

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 16:33+0000\n"
+"POT-Creation-Date: 2026-12-22 17:10+0000\n"
 "Language-Team: German\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -122,29 +122,27 @@ msgstr "Leeren"
 msgid "Fan Calibration"
 msgstr "Lüfterkalibrierung"
 
+msgid "The service stopped it."
+msgstr "Der Dienst hat abgebrochen."
+
 msgid ""
-"Calibrate to enable accurate RPM overlay.\n"
-"This takes about a minute and will spin the fan at different speeds.\n"
-"Your current fan settings will be restored after calibration."
+"Measures how fast the fans turn at which duty; the Fan tab then shows the speed beside the duty.\n"
+"It takes up to a minute and gets loud. After it, or when you close this, your fan settings apply again."
 msgstr ""
-"Kalibrieren, damit die Drehzahlanzeige stimmt.\n"
-"Das dauert etwa eine Minute und lässt den Lüfter verschieden schnell laufen.\n"
-"Deine aktuellen Lüftereinstellungen werden danach wiederhergestellt."
+"Misst, wie schnell die Lüfter bei welcher Leistung drehen; die Seite Lüfter zeigt die Drehzahl dann neben der Leistung.\n"
+"Das dauert bis zu einer Minute und wird laut. Danach, oder wenn du dieses Fenster schließt, gelten wieder deine Einstellungen."
 
-msgid "Start Calibration"
-msgstr "Kalibrierung starten"
-
-msgid "Starting calibration..."
-msgstr "Kalibrierung startet …"
+msgid "Not measured: %1"
+msgstr "Nicht gemessen: %1"
 
 msgid "Testing %1% duty..."
 msgstr "Teste %1 % Leistung …"
 
-msgid "Saving calibration..."
-msgstr "Kalibrierung wird gespeichert …"
+msgid "Starting calibration..."
+msgstr "Kalibrierung startet …"
 
-msgid "Done!"
-msgstr "Fertig!"
+msgid "Start Calibration"
+msgstr "Kalibrierung starten"
 
 msgid "Style:"
 msgstr "Stil:"
@@ -359,11 +357,17 @@ msgstr "Manuell"
 msgid "Curve"
 msgstr "Kurve"
 
-msgid "All"
-msgstr "Alle"
-
 msgid "Duty:"
 msgstr "Leistung:"
+
+msgid "%1% ≈ %2 RPM"
+msgstr "%1 % ≈ %2 U/min"
+
+msgid "Measure speeds again…"
+msgstr "Drehzahlen neu messen …"
+
+msgid "Measure speeds…"
+msgstr "Drehzahlen messen …"
 
 msgid "Hysteresis (°C):"
 msgstr "Hysterese (°C):"
@@ -426,6 +430,12 @@ msgid ""
 msgstr ""
 "Der Dienst wechselt zu diesem Preset, wenn der Laptop ans Netz geht oder vom"
 " Netz getrennt wird, auch bei geschlossenem Widget."
+
+msgid "All"
+msgstr "Alle"
+
+msgid "Own settings for this fan"
+msgstr "Eigene Einstellungen für diesen Lüfter"
 
 msgid "CPU temperature: %1 °C"
 msgstr "CPU-Temperatur: %1 °C"
@@ -573,6 +583,21 @@ msgstr "Akku: %1 %"
 
 msgid "Connected"
 msgstr "Verbunden"
+
+#~ msgid ""
+#~ "Calibrate to enable accurate RPM overlay.\n"
+#~ "This takes about a minute and will spin the fan at different speeds.\n"
+#~ "Your current fan settings will be restored after calibration."
+#~ msgstr ""
+#~ "Kalibrieren, damit die Drehzahlanzeige stimmt.\n"
+#~ "Das dauert etwa eine Minute und lässt den Lüfter verschieden schnell laufen.\n"
+#~ "Deine aktuellen Lüftereinstellungen werden danach wiederhergestellt."
+
+#~ msgid "Saving calibration..."
+#~ msgstr "Kalibrierung wird gespeichert …"
+
+#~ msgid "Done!"
+#~ msgstr "Fertig!"
 
 #~ msgid "Service port:"
 #~ msgstr "Port des Dienstes:"

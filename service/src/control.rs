@@ -7,7 +7,8 @@
 //! and the order (read, then act) stays fixed.
 
 use crate::battery::Charge;
-use crate::config::PowerSource;
+use crate::calibration::{self, Run, Status};
+use crate::config::{FanConfig, PowerSource};
 use crate::fan::Fans;
 use crate::sensors::Thermal;
 use crate::App;
@@ -22,6 +23,7 @@ const TICK_MIN: Duration = Duration::from_millis(100);
 pub fn run(app: &App) {
     let mut fans = Fans::default();
     let mut charge = Charge::default();
+    let mut run_now: Option<Run> = None;
     let mut source: Option<PowerSource> = None;
 
     let now = Instant::now();
@@ -40,12 +42,14 @@ pub fn run(app: &App) {
         }
 
         let cfg = app.config();
-        let fan_step = now >= fan_due;
+        // Started or cancelled just now: act on this tick.
+        let calibrating = app.calibration.running();
+        let fan_step = now >= fan_due || calibrating != run_now.is_some();
         let telemetry_step = now >= telemetry_due;
 
         // Without the EC hwmon driver a reading is a framework_tool call:
         // read only when a due step uses it, not on every tick.
-        let needed = telemetry_step || (fan_step && fans.needs_reading(&cfg.fan));
+        let needed = telemetry_step || (fan_step && (calibrating || fans.needs_reading(&cfg.fan)));
         let thermal = if needed {
             app.thermal()
         } else {
@@ -53,9 +57,11 @@ pub fn run(app: &App) {
         };
 
         if fan_step {
-            let next = match &thermal {
-                Ok(t) => fans.step(&app.tool, &cfg.fan, t),
-                Err(e) => fans.step_blind(&app.tool, &cfg.fan, e),
+            // As decided above: the reading was taken for it.
+            let next = if calibrating {
+                calibrate(app, &mut fans, &mut run_now, &thermal)
+            } else {
+                user_mode(app, &mut fans, &mut run_now, &cfg.fan, &thermal)
             };
             fan_due = now + next;
         }
@@ -76,4 +82,50 @@ pub fn run(app: &App) {
         let next = fan_due.min(charge_due).min(telemetry_due);
         thread::sleep(next.saturating_duration_since(Instant::now()).max(TICK_MIN));
     }
+}
+
+/// The mode the user chose; returns when the next step is due.
+fn user_mode(
+    app: &App,
+    fans: &mut Fans,
+    run_now: &mut Option<Run>,
+    cfg: &FanConfig,
+    thermal: &Result<Thermal, String>,
+) -> Duration {
+    // A calibration was cancelled since the last step.
+    if run_now.take().is_some() {
+        fans.release(&app.tool);
+    }
+    match thermal {
+        Ok(t) => fans.step(&app.tool, cfg, t),
+        Err(e) => fans.step_blind(&app.tool, cfg, e),
+    }
+}
+
+/// One step of the calibration; its end hands the fans back.
+fn calibrate(
+    app: &App,
+    fans: &mut Fans,
+    run_now: &mut Option<Run>,
+    thermal: &Result<Thermal, String>,
+) -> Duration {
+    let run = run_now.get_or_insert_default();
+    let saved = match run.step(&app.tool, thermal) {
+        Ok(None) => {
+            app.calibration.report(run.status());
+            return calibration::TICK;
+        }
+        Ok(Some(table)) => app.update_config(&calibration::patch(&table)).map(drop),
+        Err(e) => Err(e),
+    };
+
+    let end = match saved {
+        Ok(()) => Status::done(),
+        Err(e) => Status::failed(e),
+    };
+    eprintln!("<6>fan: calibration ended: {:?} {}", end.state, end.error);
+    *run_now = None;
+    fans.release(&app.tool);
+    app.calibration.report(end);
+    calibration::TICK
 }

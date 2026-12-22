@@ -8,23 +8,86 @@ import "Kante"
 import "KantePlasma"
 import "js/Api.js" as Api
 
+// Starts and shows the service's calibration (service/src/calibration.rs). The service
+// drives the fans and hands them back in any case; this only asks how far it is.
 QQC2.Dialog {
     id: calibrationDialog
     title: i18n("Fan Calibration")
     modal: true
     standardButtons: QQC2.Dialog.NoButton
     width: Kirigami.Units.gridUnit * 20
-    height: Kirigami.Units.gridUnit * 12
+    anchors.centerIn: QQC2.Overlay.overlay
+
+    readonly property int pollMs: 500
 
     property bool running: false
     property real progress: 0
-    property string info: ""
-    property string prevMode: "curve"
+    property int duty: 0
+    property string error: ""
 
-    signal calibrationDone(var points)
+    // The service has saved the measured speeds.
+    signal calibrationDone()
 
     // Kante look of the dialog (nothing in the System style).
     readonly property QtObject kanteSkin: KanteDialogSkin { dialog: calibrationDialog }
+
+    onAboutToShow: error = ""
+    // Closed in any way (button, Esc, click beside it, the widget removed).
+    onClosed: cancel()
+    Component.onDestruction: cancel()
+
+    Connections {
+        target: root
+        // The popup went away: the dialog stays open in it, but nobody sees it.
+        function onExpandedChanged() { if (!root.expanded) calibrationDialog.close(); }
+    }
+
+    function start() {
+        error = "";
+        progress = 0;
+        duty = 0;
+        Api.startCalibration(function(ok, data, message) {
+            running = ok;
+            if (!ok) {
+                error = message;
+            } else if (!visible) {
+                cancel(); // closed before the answer
+            }
+        });
+    }
+
+    function cancel() {
+        if (!running) return;
+        running = false;
+        Api.cancelCalibration();
+    }
+
+    function poll() {
+        Api.get("Calibration", function(ok, status, message) {
+            if (!running) return;
+            if (ok && status && status.state === "running") {
+                progress = status.progress_pct;
+                duty = status.duty_pct;
+                return;
+            }
+
+            running = false;
+            if (ok && status && status.state === "done") {
+                calibrationDone();
+                close();
+                return;
+            }
+            // Idle: cancelled elsewhere or the service was restarted.
+            error = (status && status.error) || message || i18n("The service stopped it.");
+        });
+    }
+
+    Timer {
+        interval: calibrationDialog.pollMs
+        running: calibrationDialog.running
+        repeat: true
+        onTriggered: calibrationDialog.poll()
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -34,7 +97,16 @@ QQC2.Dialog {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             visible: !running
-            text: i18n("Calibrate to enable accurate RPM overlay.\nThis takes about a minute and will spin the fan at different speeds.\nYour current fan settings will be restored after calibration.")
+            text: i18n("Measures how fast the fans turn at which duty; the Fan tab then shows the speed beside the duty.\nIt takes up to a minute and gets loud. After it, or when you close this, your fan settings apply again.")
+        }
+
+        PlasmaComponents.Label {
+            objectName: "calibrationError"
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            visible: error !== ""
+            text: i18n("Not measured: %1", error)
+            color: Kirigami.Theme.negativeTextColor
         }
 
         ColumnLayout {
@@ -43,7 +115,7 @@ QQC2.Dialog {
             spacing: Kirigami.Units.smallSpacing
 
             PlasmaComponents.Label {
-                text: info
+                text: duty > 0 ? i18n("Testing %1% duty...", duty) : i18n("Starting calibration...")
             }
 
             QQC2.ProgressBar {
@@ -61,8 +133,6 @@ QQC2.Dialog {
             }
         }
 
-        Item { Layout.fillHeight: true }
-
         RowLayout {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
@@ -70,147 +140,18 @@ QQC2.Dialog {
             Item { Layout.fillWidth: true }
 
             KantePlasmaButton {
-                text: running ? i18n("Cancel") : i18n("Cancel")
-                onClicked: {
-                    running = false;
-                    calibrationDialog.close();
-                }
+                objectName: "calibrationCancel"
+                text: i18n("Cancel")
+                onClicked: calibrationDialog.close()
             }
 
             KantePlasmaButton {
+                objectName: "calibrationStart"
                 text: i18n("Start Calibration")
                 visible: !running
                 highlighted: true
-                onClicked: startCalibration()
+                onClicked: calibrationDialog.start()
             }
         }
-    }
-
-    function startCalibration() {
-        running = true;
-        progress = 10;
-        info = i18n("Starting calibration...");
-
-        // Save current mode
-        Api.get("Config", function(ok, data) {
-            if (ok && data && data.fan && data.fan.mode) {
-                prevMode = data.fan.mode;
-            }
-            runDuties([100, 80, 60, 40, 20], 0, []);
-        });
-    }
-
-    function runDuties(duties, index, results) {
-        if (!running || index >= duties.length) {
-            finishCalibration(results);
-            return;
-        }
-
-        var duty = duties[index];
-        info = i18n("Testing %1% duty...", duty);
-        progress = Math.round(((index + 1) / duties.length) * 90);
-
-        // Set manual mode at duty
-        root.saveConfig({
-            fan: {
-                mode: "manual",
-                manual: { duty_pct: duty }
-            }
-        }, function(ok) {
-            // Wait for RPM to stabilize, then read
-            stabilizeTimer.duty = duty;
-            stabilizeTimer.duties = duties;
-            stabilizeTimer.index = index;
-            stabilizeTimer.results = results;
-            stabilizeTimer.attempts = 0;
-            stabilizeTimer.readings = [];
-            stabilizeTimer.start();
-        });
-    }
-
-    Timer {
-        id: stabilizeTimer
-        interval: 500
-        repeat: true
-        property int duty: 0
-        property var duties: []
-        property int index: 0
-        property var results: []
-        property int attempts: 0
-        property var readings: []
-
-        onTriggered: {
-            if (!running) { stop(); return; }
-            attempts++;
-
-            Api.get("Thermal", function(ok, data) {
-                if (!ok || !data || !data.fans || data.fans.length === 0) {
-                    if (attempts > 20) {
-                        stop();
-                        results.push([duty, 0]);
-                        runDuties(duties, index + 1, results);
-                    }
-                    return;
-                }
-
-                var rpm = data.fans[0].rpm || 0;
-                if (rpm > 0) readings.push(rpm);
-
-                if (readings.length >= 5) {
-                    // Check stability
-                    var sum = 0;
-                    for (var i = 0; i < readings.length; i++) sum += readings[i];
-                    var mean = sum / readings.length;
-                    var variance = 0;
-                    for (var j = 0; j < readings.length; j++) {
-                        var d = readings[j] - mean;
-                        variance += d * d;
-                    }
-                    var stdev = Math.sqrt(variance / readings.length);
-
-                    if (stdev <= 30 || attempts > 20) {
-                        stop();
-                        var sorted = readings.slice().sort(function(a, b) { return a - b; });
-                        var median = sorted[Math.floor(sorted.length / 2)];
-                        results.push([duty, median]);
-                        runDuties(duties, index + 1, results);
-                        return;
-                    }
-
-                    if (readings.length > 5) readings.shift();
-                }
-
-                if (attempts > 20) {
-                    stop();
-                    results.push([duty, 0]);
-                    runDuties(duties, index + 1, results);
-                }
-            });
-        }
-    }
-
-    function finishCalibration(results) {
-        if (!running) return;
-        progress = 95;
-        info = i18n("Saving calibration...");
-
-        results.push([0, 0]);
-        results.sort(function(a, b) { return a[0] - b[0]; });
-
-        root.saveConfig({
-            fan: {
-                mode: prevMode,
-                calibration: {
-                    points: results,
-                    updated_at: Math.floor(Date.now() / 1000)
-                }
-            }
-        }, function(ok) {
-            progress = 100;
-            info = i18n("Done!");
-            running = false;
-            calibrationDone(results);
-            calibrationDialog.close();
-        });
     }
 }

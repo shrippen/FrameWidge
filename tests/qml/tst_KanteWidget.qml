@@ -10,6 +10,7 @@ import "../../package/contents/ui/Kante"
 Item {
     id: root
 
+    property bool expanded: true
     property bool serviceOnline: false
     property bool cliPresent: true
     property bool serviceCurrent: true

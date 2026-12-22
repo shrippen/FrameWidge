@@ -95,7 +95,7 @@ Tabs instead of the web UI's side-by-side panels — a popup can't render four c
 | Tab | D-Bus methods | Notes |
 |-----|--------------|-------|
 | Sensors | `ThermalHistorySince` | Canvas-based line chart, sensor checkboxes, time window slider |
-| Fan | `Config`, `SetConfig`, `Thermal` | Mode selector, manual duty slider, CurveEditor, curve presets (stored by the service, optionally applied by Plasma Activity or by the service on plug/unplug), calibration dialog, per-fan override tabs |
+| Fan | `Config`, `SetConfig`, `Thermal`, `StartCalibration`, `CancelCalibration`, `Calibration` | Mode selector, manual duty slider, CurveEditor, curve presets (stored by the service, optionally applied by Plasma Activity or by the service on plug/unplug), calibration dialog, settings per fan |
 | Power | `Power`, `SetPowerProfile` | AC state and the system power profile (power-profiles-daemon) |
 | Battery | `Power`, `Config`, `SetConfig`, `StartFullCharge`, `CancelFullCharge` | Info bar + charge limit slider, "Charge full once" + rate limit with SoC threshold |
 
@@ -134,14 +134,20 @@ Interactive Canvas element with:
 
 ### Calibration
 
-Mirrors the web UI's `CalibrationModal.svelte` logic:
+`StartCalibration` lets the service measure which speed each fan reaches at which duty (`service/src/calibration.rs`). The widget only starts it and shows how far it is; up to 1.4 its dialog, which nothing opened, would have driven the fans itself through `SetConfig` and left them at the last duty if it went away.
 
-1. Save current fan mode
-2. Step through duties [100, 80, 60, 40, 20]
-3. At each duty, set manual mode, wait for RPM stability (5-reading window, stdev ≤ 30, timeout 10 s)
-4. Record median RPM
-5. Append [0, 0], sort, save to `fan.calibration`
-6. Restore previous fan mode
+1. The control loop steps through the duties [100, 80, 60, 40, 20] in place of the user's mode. The config keeps the user's mode all the time.
+2. At each duty it waits 3 s, then until five readings in a row (every 500 ms) lie within 60 RPM, at most 10 s in all, and takes their median per fan.
+3. It adds [0, 0], sorts and saves the tables to `fan.calibration`: `fans` holds `{ index, points }` per fan, `points` the first fan's as before.
+4. The fans go to the EC, then the user's mode applies again.
+
+It ends early, with step 4 and nothing saved, when the user cancels or closes the dialog or the popup, nobody has asked for `Calibration` for 5 s (plasmashell crashed), the EC refuses a duty, no temperature or fan can be read, a sensor reaches 90 °C, or no fan turns at 100 %. If the service itself stops or crashes, `ExecStopPost` hands the fans to the EC; a calibration does not resume.
+
+The Fan tab shows the measured speed beside a manual duty.
+
+### Settings per fan
+
+With several fans (Framework 16) the Fan tab has a choice "All / fan 1 / fan 2". A fan follows the settings for all fans until "Own settings for this fan" gives it a manual duty or a curve of its own (`fan.overrides`: `{ index, manual, curve }`), each for its mode. A preset is for all fans. When a setting goes away the service hands the fans to the EC before it sets the others, so that none stays at its last duty.
 
 ---
 
@@ -241,6 +247,8 @@ Bus name `io.github.shrippen.FrameWidge`, object `/io/github/shrippen/FrameWidge
 | `ThermalHistorySince(x since_ms)` | the samples newer than `since_ms` | SensorsPage graph: first the window, then only new samples |
 | `Power()` | `battery` (sysfs plus EC charge limit and `full_charge`), `profile` (`active`, `available`) or null | PowerPage, BatteryPage, tray |
 | `SetPowerProfile(s)` | nothing; polkit | PowerPage |
+| `StartCalibration()`, `CancelCalibration()` | nothing; polkit | CalibrationDialog; shown only from `Health().api` 3 (since 1.5) |
+| `Calibration()` | `{ state: idle, running, done or failed; duty_pct, progress_pct, error }`; asking keeps a calibration going | CalibrationDialog, every 500 ms |
 | `StartFullCharge()`, `CancelFullCharge()` | nothing; polkit | BatteryPage; shown only if `Power().battery` has `full_charge` (since 1.5) |
 | `Config()` | the settings | All pages (seed UI) |
 | `SetConfig(s patch)` | the new settings; polkit | All pages |

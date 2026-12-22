@@ -25,6 +25,7 @@ PlasmoidItem {
     property string serviceVersion: ""
     // Health().api reaches Api.REQUIRED_API; below it the popup asks for an update.
     property bool serviceCurrent: true
+    property int serviceApi: 0
     readonly property bool serviceReady: serviceOnline && serviceCurrent && cliPresent
 
     // Thermal data
@@ -134,6 +135,7 @@ PlasmoidItem {
                 serviceOnline = true;
                 cliPresent = data.cli_present || false;
                 serviceVersion = data.service_version || "";
+                serviceApi = data.api || 0;
                 serviceCurrent = Api.serviceCurrent(data);
                 if (!serviceCurrent) return;
                 if (!wasOnline || configData === null) loadConfig();

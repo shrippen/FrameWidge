@@ -9,8 +9,10 @@ import org.kde.activities as Activities
 
 import "Kante"
 import "KantePlasma"
+import "js/Api.js" as Api
 import "js/ColorGrading.js" as ColorGrading
 import "js/CurveMath.js" as CurveMath
+import "js/PerFan.js" as PerFan
 
 ColumnLayout {
     id: fanPage
@@ -33,10 +35,15 @@ ColumnLayout {
 
     // Per-fan overrides
     property var overrides: []
-    property var activeFan: "all" // "all" or fan index
+    property int activeFan: PerFan.ALL // whose settings the page shows
+    // Settings below can be changed: those for all fans, or the fan has its own.
+    readonly property bool editable: configLoaded && (activeFan === PerFan.ALL || !!PerFan.own(overrides, activeFan)[PerFan.keyOf(fanMode)])
+
+    // Speeds measured by the service per duty, null before.
+    property var calibration: null
 
     // Live data
-    property int liveRpm: root.fanRpm
+    property int liveRpm: activeFan !== PerFan.ALL && activeFan < fanCount ? root.thermalData.fans[activeFan].rpm : root.fanRpm
     property real liveTemp: root.cpuTemp
 
     // Relative luminance of the theme background, used to tune each
@@ -117,6 +124,7 @@ ColumnLayout {
     function applyPreset(index) {
         if (index < 0 || index >= presets.length) return;
         var c = presets[index].curve || {};
+        showFan(PerFan.ALL); // a preset is for all fans
         fanMode = "curve"; // a curve preset only means something under curve mode
         curvePoints = c.points || curvePoints;
         hysteresisC = c.hysteresis_c !== undefined ? c.hysteresis_c : hysteresisC;
@@ -245,9 +253,13 @@ ColumnLayout {
         applyGuard = true;
         var fan = data.fan;
         fanMode = fan.mode;
-        if (fan.manual) manualDutyPct = fan.manual.duty_pct;
-        if (fan.curve) {
-            var c = fan.curve;
+        overrides = fan.overrides || [];
+        calibration = fan.calibration || null;
+        var own = PerFan.own(overrides, activeFan);
+        var manual = own.manual || fan.manual;
+        if (manual) manualDutyPct = manual.duty_pct;
+        var c = own.curve || fan.curve;
+        if (c) {
             curvePoints = c.points;
             hysteresisC = c.hysteresis_c;
             rateLimitPctPerStep = c.rate_limit_pct_per_step;
@@ -256,21 +268,43 @@ ColumnLayout {
             pollMs = c.poll_ms;
             selectedSensors = c.sensors || [];
         }
-        overrides = fan.overrides || [];
         presets = fan.presets || [];
         if (!configLoaded) migrateLocalPresets(presets);
         configLoaded = true;
         applyGuard = false;
     }
 
+    // The settings on the page for the current mode, null for Auto.
+    function shownSetting() {
+        if (fanMode === "manual") return { duty_pct: Math.max(0, Math.min(100, manualDutyPct)) };
+        return fanMode === "curve" ? buildCurveConfig() : null;
+    }
+
+    // Shows the settings of `fan`; a change still waiting is saved for the fan it was made for.
+    function showFan(fan) {
+        if (fan === activeFan) return;
+        if (applyDebounce.running) {
+            applyDebounce.stop();
+            applyMode();
+        }
+        activeFan = fan;
+        seedFromConfig(root.configData);
+    }
+
+    // On: the fan starts with what it runs on now. Off: it follows all fans again.
+    function setOwn(own) {
+        overrides = PerFan.withOwn(overrides, activeFan, PerFan.keyOf(fanMode), own ? shownSetting() : null);
+        root.saveConfig({ fan: { overrides: overrides } });
+    }
+
     function applyMode() {
         if (applyGuard) return;
         var patch = { fan: { mode: fanMode } };
-        if (fanMode === "manual") {
-            patch.fan.manual = { duty_pct: Math.max(0, Math.min(100, manualDutyPct)) };
-        }
-        if (fanMode === "curve") {
-            patch.fan.curve = buildCurveConfig();
+        var key = PerFan.keyOf(fanMode);
+        if (activeFan !== PerFan.ALL) {
+            if (key !== "" && editable) overrides = PerFan.withOwn(overrides, activeFan, key, shownSetting());
+        } else if (key !== "") {
+            patch.fan[key] = shownSetting();
         }
         if (overrides.length > 0) {
             patch.fan.overrides = overrides;
@@ -373,27 +407,17 @@ ColumnLayout {
         }
     }
 
-    // --- Fan tabs (multi-fan) ---
-    RowLayout {
+    // With several fans; a single one only if it has own settings (from framework-control).
+    FanTabs {
         Layout.fillWidth: true
         Layout.leftMargin: Kirigami.Units.largeSpacing
-        visible: fanCount > 1 && fanMode !== "disabled"
-        spacing: Kirigami.Units.smallSpacing
-
-        QQC2.TabButton {
-            text: i18n("All")
-            checked: activeFan === "all"
-            onClicked: activeFan = "all"
-        }
-
-        Repeater {
-            model: fanCount
-            QQC2.TabButton {
-                text: fanNames[index] || i18n("Fan %1", index + 1)
-                checked: activeFan === index
-                onClicked: activeFan = index
-            }
-        }
+        visible: (fanCount > 1 || overrides.length > 0) && fanMode !== "disabled"
+        enabled: configLoaded
+        names: fanNames
+        current: activeFan
+        own: editable
+        onPicked: function(fan) { showFan(fan); }
+        onOwnToggled: function(own) { setOwn(own); }
     }
 
     // --- Manual duty ---
@@ -402,8 +426,8 @@ ColumnLayout {
         Layout.leftMargin: Kirigami.Units.largeSpacing
         Layout.rightMargin: Kirigami.Units.largeSpacing
         visible: fanMode === "manual"
-        enabled: configLoaded
-        opacity: configLoaded ? 1 : 0.4
+        enabled: editable
+        opacity: editable ? 1 : 0.4
         Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
         spacing: Kirigami.Units.smallSpacing
 
@@ -423,9 +447,25 @@ ColumnLayout {
         }
 
         PlasmaComponents.Label {
-            text: manualDutyPct + "%"
+            objectName: "dutyLabel"
+            readonly property int rpm: PerFan.rpmAt(calibration, activeFan, manualDutyPct)
+            text: rpm >= 0 ? i18n("%1% ≈ %2 RPM", manualDutyPct, rpm) : manualDutyPct + "%"
             Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
         }
+    }
+
+    KantePlasmaButton {
+        objectName: "calibrateButton"
+        Layout.leftMargin: Kirigami.Units.largeSpacing
+        visible: fanMode === "manual" && root.serviceApi >= Api.CALIBRATION_API
+        enabled: configLoaded
+        text: calibration ? i18n("Measure speeds again…") : i18n("Measure speeds…")
+        onClicked: calibrationDialog.open()
+    }
+
+    CalibrationDialog {
+        id: calibrationDialog
+        onCalibrationDone: root.loadConfig()
     }
 
     // --- Curve controls ---
@@ -433,8 +473,8 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.margins: Kirigami.Units.smallSpacing
         visible: fanMode === "curve"
-        enabled: configLoaded
-        opacity: configLoaded ? 1 : 0.4
+        enabled: editable
+        opacity: editable ? 1 : 0.4
         Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
         spacing: Kirigami.Units.smallSpacing
 
@@ -563,6 +603,7 @@ ColumnLayout {
         // Presets
         RowLayout {
             Layout.fillWidth: true
+            visible: activeFan === PerFan.ALL
             spacing: Kirigami.Units.smallSpacing
 
             PlasmaComponents.Label { text: i18n("Preset:") }

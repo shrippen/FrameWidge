@@ -2,8 +2,12 @@
 //! fake `framework_tool` (a shell script that logs its arguments and prints
 //! recorded output), a fake sysfs tree and a fake power-profiles-daemon.
 
+#[path = "service/calibration.rs"]
+mod calibration;
 #[path = "service/full_charge.rs"]
 mod full_charge;
+#[path = "service/per_fan.rs"]
+mod per_fan;
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -22,13 +26,14 @@ const OBJECT_PATH: &str = "/io/github/shrippen/FrameWidge";
 const INTERFACE: &str = "io.github.shrippen.FrameWidge1";
 
 // A file named after a fault in the tool's folder makes the call fail:
-// fail-autofan (every --autofanctrl), fail-autofan-once (the next one), fail-limit-once (the next
+// fail-autofan (every --autofanctrl), fail-autofan-once (the next one), fail-duty (every --fansetduty), fail-limit-once (the next
 // --charge-limit that writes, once), fail-thermal (every --thermal).
 const FAKE_TOOL: &str = r#"#!/bin/sh
 dir="$(dirname "$0")"
 echo "$*" >> "$dir/calls.log"
 if [ "$1" = --autofanctrl ] && [ -e "$dir/fail-autofan-once" ]; then rm "$dir/fail-autofan-once"; exit 1; fi
 if [ "$1" = --autofanctrl ] && [ -e "$dir/fail-autofan" ]; then exit 1; fi
+if [ "$1" = --fansetduty ] && [ -e "$dir/fail-duty" ]; then exit 1; fi
 if [ "$1" = --charge-limit ] && [ -n "$2" ] && [ -e "$dir/fail-limit-once" ]; then rm "$dir/fail-limit-once"; exit 1; fi
 if [ "$1" = --thermal ] && [ -e "$dir/fail-thermal" ]; then exit 1; fi
 case "$1" in

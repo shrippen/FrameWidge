@@ -8,6 +8,8 @@ The widget tells you what you would otherwise miss: a hot CPU, a new version, a 
 
 #### New
 - "Charge full once" on the Battery tab charges to 100 % this time, for example before a trip. Then your charge limit applies again, also after unplugging, waking from sleep, a restart or a crash. Needs the new service.
+- Settings per fan (Framework 16): on the Fan tab choose a fan and give it a duty or a curve of its own; without one it follows the settings for all fans.
+- "Measure speeds" on the Fan tab runs the fans through five duties and then shows the speed beside the duty you set. If you close it, the laptop gets hot or the widget crashes, your own fan settings apply again. Needs the new service.
 - A notification when the CPU stays above a temperature you set for longer than you set (settings, "Heat warning", off by default). It comes once until the CPU has cooled down again.
 - The popup tells you when a newer FrameWidge is out, with a link to what is new. It asks at most once a day and sends nothing about you; switch it off in the settings. The KDE Store package leaves it to Discover.
 
@@ -19,6 +21,7 @@ The widget tells you what you would otherwise miss: a hot CPU, a new version, a 
 - With several fans (Framework 16) the tray, the tooltip and the Fan tab show the fastest one, no longer only the first. A fan standing still reads 0 RPM instead of nothing.
 - Long sensor names, such as the four of a Framework 13 AMD, no longer push the Sensors and Fan tabs past the popup's edge; the check boxes wrap.
 - A manual duty of 0 % is shown as 0 %. The Fan tab showed 50 % and would have set it with the next change.
+- A fan whose own setting is removed, with none for all fans, goes back to the laptop's control. It stayed at its last speed.
 - Clearing the charge threshold of the charge rate limit works; the service kept the old value.
 - When the service refuses a change (no permission, an invalid value), the popup says so and shows the values that are really in effect. Until now the control stayed on a value that was never set.
 - The curve editor (System style) draws the curve to 0 % at 0 °C and 100 % at 100 °C, as the service runs it. Past the last point the marker showed too little: 80 % where the fan ran at 90 %.
@@ -32,6 +35,8 @@ Das Widget meldet, was dir sonst entgeht: eine heiße CPU, eine neue Version, ei
 
 #### Neu
 - „Einmal voll laden“ auf der Akkuseite lädt dieses eine Mal bis 100 %, etwa vor einer Reise. Danach gilt wieder deine Ladegrenze, auch nach dem Abziehen, dem Aufwachen aus dem Ruhezustand, einem Neustart oder einem Absturz. Braucht den neuen Dienst.
+- Einstellungen je Lüfter (Framework 16): Auf der Seite Lüfter einen Lüfter wählen und ihm eine eigene Leistung oder Kurve geben; ohne sie folgt er den Einstellungen für alle.
+- „Drehzahlen messen“ auf der Seite Lüfter fährt die Lüfter durch fünf Stufen und zeigt danach neben der eingestellten Leistung die Drehzahl. Schließt du das Fenster, wird der Laptop heiß oder stürzt das Widget ab, gelten wieder deine Lüftereinstellungen. Braucht den neuen Dienst.
 - Eine Benachrichtigung, wenn die CPU länger als eingestellt heißer als eingestellt ist (Einstellungen, „Hitzewarnung“, voreingestellt aus). Sie kommt einmal, bis die CPU wieder abgekühlt ist.
 - Das Popup sagt, wenn es ein neueres FrameWidge gibt, mit Link zu den Neuerungen. Es fragt höchstens einmal am Tag und sendet nichts über dich; abschaltbar in den Einstellungen. Beim Paket aus dem KDE Store meldet das Discover.
 
@@ -43,6 +48,7 @@ Das Widget meldet, was dir sonst entgeht: eine heiße CPU, eine neue Version, ei
 - Bei mehreren Lüftern (Framework 16) zeigen Leiste, Tooltip und die Seite Lüfter den schnellsten, nicht mehr nur den ersten. Ein stehender Lüfter steht als 0 U/min da statt gar nicht.
 - Lange Sensornamen, etwa die vier eines Framework 13 AMD, schieben die Seiten Sensoren und Lüfter nicht mehr über den Rand des Popups; die Kästchen brechen um.
 - Eine manuelle Leistung von 0 % steht als 0 % da. Die Seite Lüfter zeigte 50 % und hätte sie mit der nächsten Änderung gesetzt.
+- Ein Lüfter, dessen eigene Einstellung entfällt, ohne dass es eine für alle gibt, geht an die Steuerung des Laptops zurück. Er blieb bei seiner letzten Leistung stehen.
 - Die Ladeschwelle der Laderate lässt sich löschen; der Dienst behielt den alten Wert.
 - Lehnt der Dienst eine Änderung ab (keine Berechtigung, ungültiger Wert), sagt das Popup es und zeigt wieder die Werte, die wirklich gelten. Bisher blieb der Regler auf einem Wert stehen, der nie gesetzt wurde.
 - Der Kurveneditor (Stil System) zeichnet die Kurve bis 0 % bei 0 °C und 100 % bei 100 °C, so wie der Dienst sie fährt. Hinter dem letzten Punkt zeigte die Markierung zu wenig: 80 %, wo der Lüfter mit 90 % lief.

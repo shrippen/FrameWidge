@@ -48,7 +48,7 @@ pub struct FanConfig {
     pub curve: Option<Curve>,
     /// Per-fan settings (Framework 16 has two fans); a fan without one follows the global setting.
     pub overrides: Vec<Override>,
-    /// Duty -> RPM table measured by the widget's calibration dialog; only stored here.
+    /// Duty -> RPM tables measured by calibration.rs; for the widget, no rule reads them.
     pub calibration: Option<Value>,
     /// Named curves; one may switch on by itself when the power source changes.
     pub presets: Vec<Preset>,
