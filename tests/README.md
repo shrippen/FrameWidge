@@ -50,3 +50,5 @@ Installs into a scratch `XDG_DATA_HOME`.
 `smoke_plasmawindowed.sh` loads the complete widget in a real applet host via `plasmawindowed`, offscreen (`QT_QPA_PLATFORM=offscreen`). It uses scratch `XDG_DATA_HOME`/`XDG_CONFIG_HOME` and never contacts a real backend. Whatever listens on the default port is what gets tested, so the offline path is covered too. It catches errors that only appear on render, such as the earlier missing `Kirigami` import.
 
 Both scripts skip checks whose tool (`qmllint`, `kpackagetool6`, `plasmawindowed`) is missing from `PATH`, and print why. Target: a KDE Plasma 6 dev machine, not generic CI.
+
+What only a real laptop shows is in [HARDWARE.md](HARDWARE.md), a checklist by hand before a release.

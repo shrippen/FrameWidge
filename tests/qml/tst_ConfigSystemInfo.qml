@@ -25,6 +25,15 @@ Item {
             tryVerify(function() { return answered; }, 3000);
         }
 
+        function test_pollInterval_waitsForTheService() {
+            if (!root.mockRunning) skip("mock backend not running; run via tests/run_unit_tests.sh");
+            var page = createTemporaryObject(pageComponent, root);
+            var field = findChild(page, "telemetryPollField");
+            compare(field.enabled, false, "500 is no value of the service");
+            tryCompare(field, "enabled", true, 2000);
+            compare(field.value, 2000);
+        }
+
         function test_refusedPollIntervalFallsBack() {
             if (!root.mockRunning) skip("mock backend not running; run via tests/run_unit_tests.sh");
             var page = createTemporaryObject(pageComponent, root);

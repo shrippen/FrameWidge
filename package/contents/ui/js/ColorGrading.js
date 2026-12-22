@@ -43,7 +43,7 @@ function sensorColor(name, names, dark, kanteColor) {
     return hslToHex((FIRST_HUE + i * GOLDEN_ANGLE) % 360, 65, dark ? 68 : 40);
 }
 
-// --- Configurable value bands for the tray overlay text color ---
+// --- Configurable value bands: tray text, and for temperatures the dots too ---
 //
 // Each display mode (temp/rpm/soc) maps to an ordered list of bands
 // [{ upTo: <number|null>, color: <token|#rrggbb> }, ...]. A band matches when

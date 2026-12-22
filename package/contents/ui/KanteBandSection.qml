@@ -26,7 +26,7 @@ ColumnLayout {
 
     KanteBandEditor {
         Layout.fillWidth: true
-        // The tray text uses these colors: a swatch opens them as choices.
+        // The tray text and the temperature dots use these colors: a swatch opens them as choices.
         colors: [section.tokens.positive, section.tokens.neutral, section.tokens.negative, section.tokens.text, section.tokens.disabled]
         pick: true
         min: 0

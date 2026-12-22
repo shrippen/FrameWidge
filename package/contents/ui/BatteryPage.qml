@@ -17,7 +17,7 @@ ColumnLayout {
     // "Charge full once" is running; undefined: the service cannot do it (before 1.5).
     readonly property var fullCharge: battery ? battery.full_charge : undefined
 
-    // Settings as the service sends them; null there: no limit set, shown as the maximum.
+    // Settings as the service sends them; null or 0 there: no limit set, shown as the maximum.
     property bool clEnabled: false
     property int clValue: 100
     property bool rateEnabled: false
@@ -42,11 +42,11 @@ ColumnLayout {
         var bat = data.battery;
         if (bat.charge_limit_max_pct) {
             clEnabled = !!bat.charge_limit_max_pct.enabled;
-            clValue = bat.charge_limit_max_pct.value;
+            clValue = bat.charge_limit_max_pct.value || 100;
         }
         if (bat.charge_rate_c) {
             rateEnabled = !!bat.charge_rate_c.enabled;
-            rateC = bat.charge_rate_c.value;
+            rateC = bat.charge_rate_c.value || 1.0;
         }
         socThresholdPct = bat.charge_rate_soc_threshold_pct ?? null;
         configLoaded = true;

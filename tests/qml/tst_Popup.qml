@@ -209,6 +209,14 @@ Item {
             root.thermalData = before;
         }
 
+        // framework-control stored 0 for a limit never set.
+        function test_unsetLimits_showTheMaximum() {
+            serviceConfig.save({ battery: { charge_limit_max_pct: { enabled: false, value: 0 }, charge_rate_c: { enabled: false, value: 0 } } });
+            tryVerify(function() { return serviceConfig.values.battery.charge_rate_c !== null; }, 2000);
+            compare(batteryPage().clValue, 100);
+            compare(batteryPage().rateC, 1.0);
+        }
+
         function showTab(index) {
             findItem(popup, function(item) { return item.setCurrentIndex !== undefined && item.contentModel !== undefined; }).currentIndex = index;
         }

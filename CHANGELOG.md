@@ -4,6 +4,8 @@
 
 ### English
 
+The widget tells you what you would otherwise miss: a hot CPU, a new version, a change the service refused. The battery can be charged full once without touching your limit.
+
 #### New
 - "Charge full once" on the Battery tab charges to 100 % this time, for example before a trip. Then your charge limit applies again, also after unplugging, waking from sleep, a restart or a crash. Needs the new service.
 - A notification when the CPU stays above a temperature you set for longer than you set (settings, "Heat warning", off by default). It comes once until the CPU has cooled down again.
@@ -26,6 +28,8 @@
 
 ### Deutsch
 
+Das Widget meldet, was dir sonst entgeht: eine heiße CPU, eine neue Version, eine Änderung, die der Dienst abgelehnt hat. Der Akku lässt sich einmal voll laden, ohne die Ladegrenze anzufassen.
+
 #### Neu
 - „Einmal voll laden“ auf der Akkuseite lädt dieses eine Mal bis 100 %, etwa vor einer Reise. Danach gilt wieder deine Ladegrenze, auch nach dem Abziehen, dem Aufwachen aus dem Ruhezustand, einem Neustart oder einem Absturz. Braucht den neuen Dienst.
 - Eine Benachrichtigung, wenn die CPU länger als eingestellt heißer als eingestellt ist (Einstellungen, „Hitzewarnung“, voreingestellt aus). Sie kommt einmal, bis die CPU wieder abgekühlt ist.
@@ -43,7 +47,7 @@
 - Lehnt der Dienst eine Änderung ab (keine Berechtigung, ungültiger Wert), sagt das Popup es und zeigt wieder die Werte, die wirklich gelten. Bisher blieb der Regler auf einem Wert stehen, der nie gesetzt wurde.
 - Der Kurveneditor (Stil System) zeichnet die Kurve bis 0 % bei 0 °C und 100 % bei 100 °C, so wie der Dienst sie fährt. Hinter dem letzten Punkt zeigte die Markierung zu wenig: 80 %, wo der Lüfter mit 90 % lief.
 - Ein Sensor hat auf den Seiten Sensoren und Lüfter dieselbe Farbe (Stil System).
-- Die Temperaturpunkte in der Kopfzeile des Popups und auf dem Leistensymbol folgen den Farbstufen, die du für die Leiste einstellst. Bei 82 °C war die Zahl in der Leiste rot und der Punkt im Popup gelb. Mit den Vorgaben werden die Punkte ab 60 °C gelb (bisher 70) und ab 80 °C rot (bisher 85). Auch bei „Nur Symbol“ zeigen die Einstellungen die Temperaturstufen.
+- Die Temperaturpunkte in der Kopfzeile des Popups und auf dem Leistensymbol folgen den Farbstufen, die du für die Leiste einstellst. Bei 82 °C war die Zahl in der Leiste rot und der Punkt im Popup gelb. Mit den Vorgaben werden die Punkte über 60 °C gelb (bisher 70) und über 80 °C rot (bisher 85). Auch bei „Nur Symbol“ zeigen die Einstellungen die Temperaturstufen.
 - Die Webseite in den Widget-Infos ist die von FrameWidge, nicht mehr die von framework-control.
 
 ## [1.4.1] — 2026-11-09

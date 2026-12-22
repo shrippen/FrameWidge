@@ -92,11 +92,13 @@ KCM.SimpleKCM {
             }
 
             QQC2.SpinBox {
+                objectName: "telemetryPollField"
                 Kirigami.FormData.label: i18n("Telemetry poll (ms):")
                 from: 500
                 to: 10000
                 stepSize: 500
                 value: page.telemetryPollMs
+                enabled: page.serviceConfig.values !== null // without the service there is no value to show or set
                 editable: true
                 onValueModified: page.setTelemetryPoll(value)
             }
