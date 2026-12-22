@@ -42,11 +42,8 @@ PlasmoidItem {
     property real cpuTemp: {
         if (!thermalData || !thermalData.temps) return -1;
         var temps = thermalData.temps;
-        // cpu@4c: the APU as the EC hwmon driver names it; APU/CPU: older framework_tool and the demo.
-        var preferred = ["cpu@4c", "APU", "CPU"];
-        for (var i = 0; i < preferred.length; i++) {
-            if (temps[preferred[i]] !== undefined) return temps[preferred[i]];
-        }
+        // The APU under the service's name for it (service/src/sensors.rs).
+        if (temps["cpu@4c"] !== undefined) return temps["cpu@4c"];
         var keys = Object.keys(temps);
         if (keys.length > 0) return temps[keys[0]];
         return -1;

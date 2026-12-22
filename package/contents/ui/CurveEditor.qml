@@ -8,7 +8,7 @@ import "js/CurveMath.js" as CurveMath
 Item {
     id: curveEditor
 
-    property var points: [[40, 0], [60, 40], [75, 80], [85, 100]]
+    property var points: []
     // Current readings feeding this curve, one entry per selected sensor:
     // [{label, temp, color}]. `color` "" falls back to the theme's neutral
     // color. Set by FanPage from its enabled sensors' live thermal data -

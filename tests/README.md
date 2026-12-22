@@ -17,7 +17,7 @@ The pages (`FanPage`, `PowerPage`, `BatteryPage`, `SensorsPage`) use an unqualif
 
 `i18n()` is injected by Plasma and undefined in `qmltestrunner`. The resulting `ReferenceError: i18n is not defined` warnings are harmless. A real failure is a `FAIL!` line.
 
-`tst_Api.qml` and `tst_SensorsPageLogic.qml` make real D-Bus calls. `run_unit_tests.sh` starts a private `dbus-daemon` (socket in `tests/.runtime/`, gitignored), points `DBUS_SYSTEM_BUS_ADDRESS` at it and runs `tests/fixtures/mock_backend.py` there (PyGObject, emulates the framewidged interface). The widget only knows the system bus, so the real system bus and a running framewidged are never touched. Run outside the script, these tests `skip()`.
+`tst_Api.qml` and `tst_SensorsPageLogic.qml` make real D-Bus calls. `run_unit_tests.sh` starts a private `dbus-daemon` (socket in `tests/.runtime/`, gitignored), points `DBUS_SYSTEM_BUS_ADDRESS` at it and runs `tests/fixtures/mock_backend.py` there (PyGObject, emulates the framewidged interface). Its settings start as `tests/fixtures/default_config.json`, which a test of the service compares with its real defaults. The widget only knows the system bus, so the real system bus and a running framewidged are never touched. Run outside the script, these tests `skip()`.
 
 Test-only interface of the mock (`io.github.shrippen.FrameWidge.Mock`, called through `tests/qml/MockBus.js`):
 

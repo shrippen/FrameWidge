@@ -91,6 +91,12 @@ Item {
             compare(fanPage.fanMode, "disabled", "page must re-sync to the latest server state");
         }
 
+        // 0 % is a value, not a missing one.
+        function test_seed_keepsZeroDuty() {
+            root.configData = { fan: { mode: "manual", manual: { duty_pct: 0 } } };
+            compare(fanPage.manualDutyPct, 0);
+        }
+
         function test_manualDutySlider_debounceFlushesFinalValue() {
             fanPage.fanMode = "manual";
             root.savedPatches = [];
@@ -173,7 +179,8 @@ Item {
         }
 
         function test_seed_nullDownRateIsOff() {
-            root.configData = { fan: { mode: "curve", curve: { points: [[40, 0]], rate_limit_down_pct_per_step: null } } };
+            fanPage.rateLimitDownEnabled = true;
+            root.configData = { fan: { mode: "curve", curve: { points: [[40, 0]], hysteresis_c: 2, rate_limit_pct_per_step: 20, poll_ms: 1000, sensors: [], rate_limit_down_pct_per_step: null } } };
             compare(fanPage.rateLimitDownEnabled, false);
         }
 

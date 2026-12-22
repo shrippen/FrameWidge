@@ -28,7 +28,7 @@ ColumnLayout {
     // (dual boot with the RTC in local time, then NTP).
     readonly property int clockSlackMs: 5000
     property int windowSeconds: 300
-    property int telemetryPollMs: 2000
+    property int telemetryPollMs: 0 // the service's; 0 until it answers
 
     // Relative luminance of the theme background, used to tune sensor line
     // colors for contrast (see ColorGrading.sensorColor) instead of relying
@@ -104,7 +104,7 @@ ColumnLayout {
 
     function seedTelemetryConfig(data) {
         if (!data || !data.telemetry) return;
-        telemetryPollMs = data.telemetry.poll_ms || 2000;
+        telemetryPollMs = data.telemetry.poll_ms;
         historyTimer.interval = Math.max(1000, telemetryPollMs);
     }
 
@@ -415,28 +415,14 @@ ColumnLayout {
     Kirigami.Separator { Layout.fillWidth: true }
 
     // --- Controls ---
-    RowLayout {
+    SensorPicker {
         Layout.fillWidth: true
         Layout.margins: Kirigami.Units.smallSpacing
-        spacing: Kirigami.Units.smallSpacing
-
-        PlasmaComponents.Label { text: i18n("Sensors:") }
-
-        Repeater {
-            model: availableSensors
-            QQC2.CheckBox {
-                KanteCheckSkin { control: parent }
-                text: modelData
-                checked: selectedSensors.indexOf(modelData) >= 0
-                onToggled: {
-                    var s = selectedSensors.slice();
-                    var idx = s.indexOf(modelData);
-                    if (checked && idx < 0) s.push(modelData);
-                    else if (!checked && idx >= 0) s.splice(idx, 1);
-                    selectedSensors = s;
-                    buildSeries();
-                }
-            }
+        sensors: availableSensors
+        selected: selectedSensors
+        onPicked: function(names) {
+            selectedSensors = names;
+            buildSeries();
         }
     }
 

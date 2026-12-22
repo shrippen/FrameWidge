@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 15:57+0000\n"
+"POT-Creation-Date: 2026-12-22 16:03+0000\n"
 "Language-Team: German\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -325,9 +325,6 @@ msgstr "Absenkrate:"
 msgid "Poll (ms):"
 msgstr "Abfrage (ms):"
 
-msgid "Sensors:"
-msgstr "Sensoren:"
-
 msgid "Preset:"
 msgstr "Vorlage:"
 
@@ -475,6 +472,9 @@ msgstr ""
 "Das Energieprofil des Systems, dieselbe Einstellung wie in Plasmas Akku-"
 "Applet. Es setzt die Energievorgabe der CPU und das Plattformprofil der "
 "Firmware."
+
+msgid "Sensors:"
+msgstr "Sensoren:"
 
 msgid "Sensor temperature chart, no data yet"
 msgstr "Temperaturverlauf der Sensoren, noch keine Daten"

@@ -16,14 +16,16 @@ ColumnLayout {
     id: fanPage
     spacing: Kirigami.Units.smallSpacing
 
+    // Settings as the service sends them. Until its first answer the page is
+    // locked; what stands here is no default, only harmless (full duty, no stop).
     property string fanMode: "disabled" // disabled = Auto, manual, curve
-    property int manualDutyPct: 50
-    property int hysteresisC: 2
+    property int manualDutyPct: 100
+    property int hysteresisC: 0
     property int rateLimitPctPerStep: 100
     property int rateLimitDownPctPerStep: 100
     property bool rateLimitDownEnabled: false
-    property int pollMs: 2000
-    property var curvePoints: [[40, 0], [60, 40], [75, 80], [85, 100]]
+    property int pollMs: 0
+    property var curvePoints: []
     property var selectedSensors: []
 
     // Width from which the curve settings fit two label | spin box pairs per row.
@@ -242,16 +244,16 @@ ColumnLayout {
         if (!data || !data.fan) return;
         applyGuard = true;
         var fan = data.fan;
-        fanMode = fan.mode || "disabled";
-        if (fan.manual) manualDutyPct = fan.manual.duty_pct || 50;
+        fanMode = fan.mode;
+        if (fan.manual) manualDutyPct = fan.manual.duty_pct;
         if (fan.curve) {
             var c = fan.curve;
-            curvePoints = c.points || curvePoints;
-            hysteresisC = c.hysteresis_c !== undefined ? c.hysteresis_c : 2;
-            rateLimitPctPerStep = Math.max(1, c.rate_limit_pct_per_step || 100);
+            curvePoints = c.points;
+            hysteresisC = c.hysteresis_c;
+            rateLimitPctPerStep = c.rate_limit_pct_per_step;
             rateLimitDownEnabled = c.rate_limit_down_pct_per_step !== undefined && c.rate_limit_down_pct_per_step !== null;
             rateLimitDownPctPerStep = c.rate_limit_down_pct_per_step || rateLimitPctPerStep;
-            pollMs = c.poll_ms || 2000;
+            pollMs = c.poll_ms;
             selectedSensors = c.sensors || [];
         }
         overrides = fan.overrides || [];
@@ -547,29 +549,14 @@ ColumnLayout {
             }
         }
 
-        // Sensor selection
-        RowLayout {
+        SensorPicker {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
             visible: availableSensors.length > 0
-
-            PlasmaComponents.Label { text: i18n("Sensors:") }
-
-            Repeater {
-                model: availableSensors
-                QQC2.CheckBox {
-                    KanteCheckSkin { control: parent }
-                    text: modelData
-                    checked: selectedSensors.indexOf(modelData) >= 0
-                    onToggled: {
-                        var s = selectedSensors.slice();
-                        var idx = s.indexOf(modelData);
-                        if (checked && idx < 0) s.push(modelData);
-                        else if (!checked && idx >= 0) s.splice(idx, 1);
-                        selectedSensors = s;
-                        applyMode();
-                    }
-                }
+            sensors: availableSensors
+            selected: selectedSensors
+            onPicked: function(names) {
+                selectedSensors = names;
+                applyMode();
             }
         }
 

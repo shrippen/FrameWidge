@@ -14,7 +14,7 @@ ColumnLayout {
 
     property var battery: root.powerData ? root.powerData.battery : null
 
-    // Config-seeded values
+    // Settings as the service sends them; null there: no limit set, shown as the maximum.
     property bool clEnabled: false
     property int clValue: 100
     property bool rateEnabled: false
@@ -39,11 +39,11 @@ ColumnLayout {
         var bat = data.battery;
         if (bat.charge_limit_max_pct) {
             clEnabled = !!bat.charge_limit_max_pct.enabled;
-            clValue = bat.charge_limit_max_pct.value || 100;
+            clValue = bat.charge_limit_max_pct.value;
         }
         if (bat.charge_rate_c) {
             rateEnabled = !!bat.charge_rate_c.enabled;
-            rateC = bat.charge_rate_c.value || 1.0;
+            rateC = bat.charge_rate_c.value;
         }
         socThresholdPct = bat.charge_rate_soc_threshold_pct ?? null;
         configLoaded = true;

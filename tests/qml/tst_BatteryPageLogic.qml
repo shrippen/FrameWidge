@@ -97,9 +97,9 @@ Item {
             batteryPage.applyRateLimit();
             compare(root.savedPatches[0].battery.charge_rate_soc_threshold_pct, 50);
 
-            batteryPage.socThresholdPct = undefined;
+            batteryPage.socThresholdPct = null;
             batteryPage.applyRateLimit();
-            verify(root.savedPatches[1].battery.charge_rate_soc_threshold_pct === undefined);
+            compare(root.savedPatches[1].battery.charge_rate_soc_threshold_pct, null);
         }
     }
 }

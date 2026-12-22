@@ -21,7 +21,7 @@ KCM.SimpleKCM {
     property string serviceVersion: ""
     property var systemInfo: null
     property var versionsInfo: null
-    property int telemetryPollMs: 2000
+    property int telemetryPollMs: 0 // the service's; 0 until it answers
     property string logs: ""
     property bool logsLoaded: false
 

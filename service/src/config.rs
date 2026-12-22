@@ -409,6 +409,14 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// The widget's tests run against this file; it must be what the service really sends.
+    #[test]
+    fn default_config_matches_the_fixture() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/default_config.json")).unwrap();
+        assert_eq!(serde_json::to_value(Config::default()).unwrap(), fixture);
+    }
+
     #[test]
     fn patch_merges_objects_and_replaces_arrays() {
         let cfg = Config::default()

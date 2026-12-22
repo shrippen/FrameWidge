@@ -89,6 +89,10 @@ Item {
             return findItem(popup, function(item) { return item.manualDutyPct !== undefined; });
         }
 
+        function sensorsPage() {
+            return findItem(popup, function(item) { return item.telemetryPollMs !== undefined; });
+        }
+
         function batteryPage() {
             return findItem(popup, function(item) { return item.clValue !== undefined; });
         }
@@ -174,6 +178,25 @@ Item {
             findChild(popup, "socThresholdClear").clicked();
             tryVerify(function() { return root.configData.battery.charge_rate_soc_threshold_pct === null; }, 2000,
                       "the service must drop the threshold");
+        }
+
+        // A Framework 13 AMD has four sensors with long names; a row past the
+        // popup's edge widens the whole page and cuts it off.
+        function test_longSensorNames_stayInThePopup_data() {
+            return [{ tag: "sensors", tab: 0, find: sensorsPage }, { tag: "fan", tab: 1, find: fanPage }];
+        }
+
+        function test_longSensorNames_stayInThePopup(row) {
+            var before = root.thermalData;
+            root.thermalData = { temps: { "cpu@4c": 55, "cpu_f75303@4d": 50, "ddr_f75303@4d": 45, "local_f75303@4d": 40 },
+                                 fans: [{ name: "APU Fan", rpm: 2200 }] };
+            popup.currentTab = row.tab;
+            root.saveConfig({ fan: { mode: "curve" } });
+            tryCompare(fanPage(), "fanMode", "curve", 2000);
+            wait(200); // the page lays itself out anew
+            var page = row.find();
+            verify(page.implicitWidth <= popup.fixedWidth, "needs " + page.implicitWidth + ", has " + popup.fixedWidth);
+            root.thermalData = before;
         }
 
         function test_savedChange_clearsTheHint() {

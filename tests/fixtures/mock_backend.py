@@ -24,6 +24,7 @@ import copy
 import json
 import sys
 import time
+from pathlib import Path
 
 from gi.repository import Gio, GLib
 
@@ -58,32 +59,17 @@ INTROSPECTION = f"""
 </node>
 """
 
-INITIAL_CONFIG = {
-    "fan": {
-        "mode": "disabled",
-        "manual": {"duty_pct": 50},
-        "curve": {
-            "points": [[40, 0], [60, 40], [75, 80], [85, 100]],
-            "hysteresis_c": 2,
-            "rate_limit_pct_per_step": 100,
-            "poll_ms": 2000,
-            "sensors": []
-        },
-        "overrides": [],
-        "calibration": None,
-        "presets": []
-    },
-    "battery": {
-        "charge_limit_max_pct": {"enabled": False, "value": 100},
-        "charge_rate_c": {"enabled": False, "value": 1.0},
-        "charge_rate_soc_threshold_pct": None
-    },
-    "telemetry": {"poll_ms": 2000, "retain_seconds": 1800}
-}
+# The service's defaults; default_config_matches_the_fixture in service/src/config.rs compares
+# them with Config::default(). JSON: it is a reply of the service, read here without PyYAML.
+DEFAULT_CONFIG_FILE = Path(__file__).resolve().parent / "default_config.json"
+INITIAL_CONFIG = json.loads(DEFAULT_CONFIG_FILE.read_text(encoding="utf-8"))
 
+# Names as the service reports them (service/src/sensors.rs).
+APU = "cpu@4c"
+BOARD = "local_f75303@4d"
 THERMAL = {
-    "temps": {"CPU": 55, "GPU": 48},
-    "fans": [{"name": "Fan 1", "rpm": 2200}]
+    "temps": {APU: 55, BOARD: 48},
+    "fans": [{"name": "APU Fan", "rpm": 2200}]
 }
 
 POWER = {
@@ -111,11 +97,11 @@ def thermal_history():
     # SensorsPage.qml filters history samples by `Date.now() - windowSeconds*1000`,
     # so timestamps need to be close to "now" for tests to see any data at all.
     now_ms = int(time.time() * 1000)
-    future = [{"ts_ms": now_ms + 3600000, "temps": {"CPU": 99, "GPU": 99}}] if STATE.future else []
+    future = [{"ts_ms": now_ms + 3600000, "temps": {APU: 99, BOARD: 99}}] if STATE.future else []
     return future + [
-        {"ts_ms": now_ms - 20000, "temps": {"CPU": 50, "GPU": 45}},
-        {"ts_ms": now_ms - 10000, "temps": {"CPU": 55, "GPU": 47}},
-        {"ts_ms": now_ms, "temps": {"CPU": 60, "GPU": 49}},
+        {"ts_ms": now_ms - 20000, "temps": {APU: 50, BOARD: 45}},
+        {"ts_ms": now_ms - 10000, "temps": {APU: 55, BOARD: 47}},
+        {"ts_ms": now_ms, "temps": {APU: 60, BOARD: 49}},
     ]
 
 

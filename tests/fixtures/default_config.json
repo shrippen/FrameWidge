@@ -1,0 +1,22 @@
+{
+  "fan": {
+    "mode": "disabled",
+    "manual": { "duty_pct": 50 },
+    "curve": {
+      "sensors": [],
+      "points": [[40, 0], [60, 40], [75, 80], [85, 100]],
+      "hysteresis_c": 2,
+      "rate_limit_pct_per_step": 100,
+      "poll_ms": 2000
+    },
+    "overrides": [],
+    "calibration": null,
+    "presets": []
+  },
+  "battery": {
+    "charge_limit_max_pct": null,
+    "charge_rate_c": null,
+    "charge_rate_soc_threshold_pct": null
+  },
+  "telemetry": { "poll_ms": 2000, "retain_seconds": 1800 }
+}

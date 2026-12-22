@@ -112,5 +112,5 @@ running as root does the work on the hardware; the widget only talks to that ser
 - Two more pages hold logic without QML: the sensors page shapes the history and picks
   the axis steps, the curve editor places captions and keeps points in order
   (not in `AUDIT.md`).
-- The defaults stand in the service, in the widget and in the test stand-in, which
-  already differs (`AUDIT.md`, finding 8).
+- Numbers of the old defaults remain in the widget as stand-ins for fields missing in
+  presets of version 1.2, moved to the service once (`FanPage.qml`, `migrateLocalPresets`).
