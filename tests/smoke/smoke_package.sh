@@ -43,6 +43,16 @@ else
     FAILED=1
 fi
 
+# Both once named framework-control, the project this one started from.
+echo "== the widget and its uninstaller name this project =="
+if grep -q '"Website": "https://shrippen.github.io/FrameWidge/"' "$REPO_ROOT/package/metadata.json" \
+    && ! grep -q 'Framework Control' "$REPO_ROOT/uninstall.sh"; then
+    echo "ok"
+else
+    echo "FAIL: Website in metadata.json or a message in uninstall.sh names another project"
+    FAILED=1
+fi
+
 echo "== config/main.xml is well-formed XML =="
 if python3 -c "import xml.etree.ElementTree as ET, sys; ET.parse(sys.argv[1])" "$REPO_ROOT/package/contents/config/main.xml"; then
     echo "ok"
