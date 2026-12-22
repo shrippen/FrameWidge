@@ -7,6 +7,7 @@ use crate::sensors::{self, Family, Thermal};
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 pub const SYSFS: &str = "/sys";
 
@@ -133,6 +134,13 @@ impl Sysfs {
         out.cycle_count = number(&bat.join("cycle_count")).and_then(|v| u32::try_from(v).ok());
         out
     }
+}
+
+/// Time since boot, sleep included (`Instant` stops during sleep).
+pub fn since_boot() -> Option<Duration> {
+    let uptime = text(Path::new("/proc/uptime"))?;
+    let seconds = uptime.split(' ').next()?.parse().ok()?;
+    Duration::try_from_secs_f64(seconds).ok()
 }
 
 fn entries(dir: &Path) -> Vec<PathBuf> {

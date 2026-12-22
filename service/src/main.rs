@@ -30,8 +30,14 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
+use std::time::{Duration, Instant};
 
 const DEFAULT_STATE_DIR: &str = "/var/lib/framewidged";
+
+/// No new try after this long: systemd ends ExecStopPost after 90 s, and two
+/// calls that hang take 30 s each.
+const RESTORE_RETRY: Duration = Duration::from_secs(15);
+const RESTORE_PAUSE: Duration = Duration::from_secs(1);
 
 const USAGE: &str = "usage: framewidged [--session] [--state-dir DIR] [--framework-tool PATH]
                    [--legacy-config FILE] [--sysfs DIR]
@@ -207,9 +213,10 @@ fn main() -> ExitCode {
 /// lifted by a full charge. The fans come first; one failing does not keep
 /// the other from being tried.
 fn restore(tool: &tool::Tool, store: &Store) -> ExitCode {
-    let fan = tool.auto_fan();
+    let start = Instant::now();
+    let fan = insist(start, || tool.auto_fan());
     let limit = match store.saved() {
-        Some(cfg) => battery::restore_limit(tool, &cfg.battery),
+        Some(cfg) => insist(start, || battery::restore_limit(tool, &cfg.battery)),
         None => Ok(()),
     };
 
@@ -219,6 +226,18 @@ fn restore(tool: &tool::Tool, store: &Store) -> ExitCode {
         code = ExitCode::FAILURE;
     }
     code
+}
+
+/// Repeats `write` until it succeeds: the EC may be busy, and after
+/// ExecStopPost nobody tries again.
+fn insist(start: Instant, write: impl Fn() -> Result<(), String>) -> Result<(), String> {
+    loop {
+        let result = write();
+        if result.is_ok() || start.elapsed() >= RESTORE_RETRY {
+            return result;
+        }
+        thread::sleep(RESTORE_PAUSE);
+    }
 }
 
 /// `Ok(None)`: answered (--version, --help), nothing to run.

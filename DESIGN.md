@@ -53,7 +53,9 @@ The service owns `io.github.shrippen.FrameWidge` on the system bus; the widget c
 
 ### Charge full once
 
-`StartFullCharge` lifts the charge limit to 100 % until the battery is full. It is a flag in the service's memory; the config keeps the user's limit all the time. So the limit comes back when the battery reports 100 %, the charger is unplugged, the user cancels, a day has passed (a battery that never reports 100 %), the service restarts (the control loop writes the config), or the service stops or crashes (`ExecStopPost`). After a power cut the service writes it at the next boot.
+`StartFullCharge` lifts the charge limit to 100 % until the battery is full. It is a flag in the service's memory; the config keeps the user's limit all the time. So the limit comes back when the battery reports 100 %, the charger is unplugged, the user cancels, the laptop wakes from sleep (nobody saw whether it was unplugged meanwhile), a day has passed (a battery that never reports 100 %), the service restarts (the control loop writes the config), or the service stops or crashes (`ExecStopPost`). After a power cut the service writes it at the next boot. While the laptop sleeps on the charger nothing runs, so the EC keeps 100 % until it wakes.
+
+A failed write is repeated: by the running service after 20 s, three times, then every 10 minutes; by `--restore-fan` every second for 15 s.
 
 ---
 

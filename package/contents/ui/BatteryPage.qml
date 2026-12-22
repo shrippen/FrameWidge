@@ -225,7 +225,7 @@ ColumnLayout {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: {
-                if (batteryPage.fullCharge) return i18n("Charging to 100%, then back to %1%. Unplugging ends it.", clValue);
+                if (batteryPage.fullCharge) return i18n("Charging to 100%, then back to %1%. Unplugging or sleep ends it.", clValue);
                 if (!battery || !battery.ac_present) return i18n("Connect the charger first.");
                 return battery.percentage >= 100 ? i18n("The battery is full.") : i18n("Then back to %1%.", clValue);
             }

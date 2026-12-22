@@ -19,11 +19,13 @@ const OBJECT_PATH: &str = "/io/github/shrippen/FrameWidge";
 const INTERFACE: &str = "io.github.shrippen.FrameWidge1";
 
 // A file named after a fault in the tool's folder makes the call fail:
-// fail-autofan-once (the next --autofanctrl, once), fail-thermal (every --thermal).
+// fail-autofan-once (the next --autofanctrl, once), fail-limit-once (the next
+// --charge-limit that writes, once), fail-thermal (every --thermal).
 const FAKE_TOOL: &str = r#"#!/bin/sh
 dir="$(dirname "$0")"
 echo "$*" >> "$dir/calls.log"
 if [ "$1" = --autofanctrl ] && [ -e "$dir/fail-autofan-once" ]; then rm "$dir/fail-autofan-once"; exit 1; fi
+if [ "$1" = --charge-limit ] && [ -n "$2" ] && [ -e "$dir/fail-limit-once" ]; then rm "$dir/fail-limit-once"; exit 1; fi
 if [ "$1" = --thermal ] && [ -e "$dir/fail-thermal" ]; then exit 1; fi
 case "$1" in
   --thermal) printf '  F75303_CPU:   38 C\n  APU:          64 C\n  Fan Speed:  1800 RPM\n' ;;
@@ -728,6 +730,10 @@ fn stopped_service_puts_the_limit_back() {
     // Stopped for good (or crashed too often): ExecStopPost is all that runs.
     let mut s = charging_to_full("full-stop");
     s.crash();
+    // The EC may be busy just then; nobody else would try again.
+    fs::write(s.dir.join("fail-autofan-once"), "").unwrap();
+    fs::write(s.dir.join("fail-limit-once"), "").unwrap();
+    let before = s.calls().len();
     let status = Command::new(env!("CARGO_BIN_EXE_framewidged"))
         .arg("--restore-fan")
         .arg("--framework-tool")
@@ -736,11 +742,15 @@ fn stopped_service_puts_the_limit_back() {
         .status()
         .unwrap();
     assert!(status.success());
-    assert_eq!(s.last_limit(), "80");
     assert_eq!(
-        s.calls().iter().rev().nth(1).unwrap(),
-        "--autofanctrl",
-        "the fans come first"
+        s.calls()[before..],
+        [
+            "--autofanctrl",
+            "--autofanctrl",
+            "--charge-limit 80",
+            "--charge-limit 80"
+        ],
+        "each once more after the failure, the fans first"
     );
 }
 
