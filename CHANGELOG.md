@@ -5,6 +5,7 @@
 ### English
 
 #### Fixed
+- With several fans (Framework 16) the tray, the tooltip and the Fan tab show the fastest one, no longer only the first. A fan standing still reads 0 RPM instead of nothing.
 - Long sensor names, such as the four of a Framework 13 AMD, no longer push the Sensors and Fan tabs past the popup's edge; the check boxes wrap.
 - A manual duty of 0 % is shown as 0 %. The Fan tab showed 50 % and would have set it with the next change.
 - Clearing the charge threshold of the charge rate limit works; the service kept the old value.
@@ -17,6 +18,7 @@
 ### Deutsch
 
 #### Behoben
+- Bei mehreren Lüftern (Framework 16) zeigen Leiste, Tooltip und die Seite Lüfter den schnellsten, nicht mehr nur den ersten. Ein stehender Lüfter steht als 0 U/min da statt gar nicht.
 - Lange Sensornamen, etwa die vier eines Framework 13 AMD, schieben die Seiten Sensoren und Lüfter nicht mehr über den Rand des Popups; die Kästchen brechen um.
 - Eine manuelle Leistung von 0 % steht als 0 % da. Die Seite Lüfter zeigte 50 % und hätte sie mit der nächsten Änderung gesetzt.
 - Die Ladeschwelle der Laderate lässt sich löschen; der Dienst behielt den alten Wert.

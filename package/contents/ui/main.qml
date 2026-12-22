@@ -6,6 +6,7 @@ import org.kde.kirigami as Kirigami
 
 import "Kante"
 import "js/Api.js" as Api
+import "js/Readings.js" as Readings
 
 PlasmoidItem {
     id: root
@@ -39,20 +40,8 @@ PlasmoidItem {
     property alias saveError: serviceConfig.saveError
 
     // Computed
-    property real cpuTemp: {
-        if (!thermalData || !thermalData.temps) return -1;
-        var temps = thermalData.temps;
-        // The APU under the service's name for it (service/src/sensors.rs).
-        if (temps["cpu@4c"] !== undefined) return temps["cpu@4c"];
-        var keys = Object.keys(temps);
-        if (keys.length > 0) return temps[keys[0]];
-        return -1;
-    }
-
-    property int fanRpm: {
-        if (!thermalData || !thermalData.fans || thermalData.fans.length === 0) return -1;
-        return thermalData.fans[0].rpm || -1;
-    }
+    property real cpuTemp: Readings.cpuTemp(thermalData)
+    property int fanRpm: Readings.fanRpm(thermalData)
 
     property int batterySoc: {
         if (!powerData || !powerData.battery) return -1;
