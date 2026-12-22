@@ -26,6 +26,7 @@ Vorbereiten: Dienst und Widget aus dem Branch einrichten (README, „Update“).
 ## Anzeige und Meldungen
 
 - [ ] Hitzewarnung einschalten, Grenze 50 °C, Dauer 10 s, Popup zu, den Laptop belasten: genau eine Benachrichtigung.
+- [ ] Intel-Gerät: Die Temperatur in der Leiste passt zu `sudo framework_tool --thermal`, Zeile `peci-temp` oder `PECI`.
 - [ ] Framework 16: Leiste und Tooltip zeigen den schnelleren der beiden Lüfter.
 
 ## install.sh
