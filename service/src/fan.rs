@@ -16,9 +16,17 @@ pub const IDLE_POLL: Duration = Duration::from_millis(500);
 /// Steps without a temperature before a curve hands the fans to the EC.
 const BLIND_STEPS: u32 = 3;
 
-/// Who is set by what: the mode, whether the fans are set one by one, and
-/// which have their own setting for this mode.
-type Topology = (FanMode, bool, Vec<u32>);
+/// Who is set by what. A change starts afresh.
+#[derive(PartialEq)]
+struct Topology {
+    mode: FanMode,
+    /// There is a setting for all fans in this mode.
+    global: bool,
+    /// The fans are set one by one.
+    single: bool,
+    /// Fans with a setting of their own in this mode.
+    own: Vec<u32>,
+}
 
 #[derive(Default)]
 pub struct Fans {
@@ -56,10 +64,10 @@ impl Fans {
         self.note_fans(thermal.fans.len());
 
         // A new mode or topology starts the curve from the current reading.
-        let topology = topology(fan);
+        let topology = Topology::of(fan);
         let changed = self.last.as_ref() != Some(&topology);
         // A fan nothing sets now must not stay at its last duty.
-        let hand_over = !covered(fan) && (changed || self.auto_pending);
+        let hand_over = topology.has_gaps() && (changed || self.auto_pending);
         if changed || hand_over {
             self.applied.clear();
             self.steppers.clear();
@@ -140,7 +148,7 @@ impl Fans {
         let global = fan.manual.as_ref().map(|m| m.duty_pct.min(PCT_MAX));
 
         if fan.overrides.is_empty() {
-            // Without a duty the fans are the EC's, see `covered`.
+            // Without a duty the fans are the EC's, see `has_gaps`.
             if let Some(duty) = global {
                 self.apply(tool, Fan::All, duty);
             }
@@ -218,25 +226,29 @@ impl Fans {
     }
 }
 
-fn topology(fan: &FanConfig) -> Topology {
-    let own = |o: &&Override| match fan.mode {
-        FanMode::Disabled => false,
-        FanMode::Manual => o.manual.is_some(),
-        FanMode::Curve => o.curve.is_some(),
-    };
-    let own = fan.overrides.iter().filter(own).map(|o| o.index).collect();
-    (fan.mode, !fan.overrides.is_empty(), own)
-}
+impl Topology {
+    fn of(fan: &FanConfig) -> Topology {
+        let own = |o: &&Override| match fan.mode {
+            FanMode::Disabled => false,
+            FanMode::Manual => o.manual.is_some(),
+            FanMode::Curve => o.curve.is_some(),
+        };
+        Topology {
+            mode: fan.mode,
+            global: match fan.mode {
+                FanMode::Disabled => false,
+                FanMode::Manual => fan.manual.is_some(),
+                FanMode::Curve => fan.curve.is_some(),
+            },
+            single: !fan.overrides.is_empty(),
+            own: fan.overrides.iter().filter(own).map(|o| o.index).collect(),
+        }
+    }
 
-/// Whether one setting for all fans is there and no fan has its own.
-/// Otherwise a fan may be without one.
-fn covered(fan: &FanConfig) -> bool {
-    let global = match fan.mode {
-        FanMode::Disabled => return true, // `step` hands over itself
-        FanMode::Manual => fan.manual.is_some(),
-        FanMode::Curve => fan.curve.is_some(),
-    };
-    global && fan.overrides.is_empty()
+    /// Whether some fan may be set by nothing. In Auto `step` hands over itself.
+    fn has_gaps(&self) -> bool {
+        self.mode != FanMode::Disabled && (self.single || !self.global)
+    }
 }
 
 /// Hysteresis and rate-limit state of one fan.

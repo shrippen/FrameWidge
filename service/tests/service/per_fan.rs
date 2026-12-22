@@ -103,3 +103,24 @@ fn a_fan_set_once_is_followed_on() {
     s.sys("class/hwmon/hwmon11/temp2_input", "95000");
     s.wait_until(|| s.called("--fansetduty 0 90") && s.called("--fansetduty 1 83"));
 }
+
+#[test]
+fn clearing_the_setting_for_all_hands_its_fan_to_the_ec() {
+    let s = two_fans("perfan-cleared");
+    s.set_config(
+        json!({ "fan": { "overrides": [{ "index": 1, "manual": { "duty_pct": 70 },
+        "curve": { "points": [[40, 10], [80, 30]] } }] } }),
+    )
+    .unwrap();
+    s.wait_until(|| s.called("--fansetduty 1 26"));
+    let before = s.calls().len();
+    s.set_config(json!({ "fan": { "curve": null } })).unwrap();
+    assert_eq!(since(&s, before), ["--autofanctrl", "--fansetduty 1 26"]);
+
+    s.set_config(json!({ "fan": { "mode": "manual", "manual": { "duty_pct": 30 } } }))
+        .unwrap();
+    s.wait_until(|| s.called("--fansetduty 0 30") && s.called("--fansetduty 1 70"));
+    let before = s.calls().len();
+    s.set_config(json!({ "fan": { "manual": null } })).unwrap();
+    assert_eq!(since(&s, before), ["--autofanctrl", "--fansetduty 1 70"]);
+}
