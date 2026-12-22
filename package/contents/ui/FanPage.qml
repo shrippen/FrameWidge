@@ -39,10 +39,7 @@ ColumnLayout {
 
     // Relative luminance of the theme background, used to tune each
     // marker's color the same way SensorsPage tunes its chart lines.
-    readonly property bool darkTheme: {
-        var bg = Kirigami.Theme.backgroundColor;
-        return (0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b) < 0.5;
-    }
+    readonly property bool darkTheme: ColorGrading.isDark(Kirigami.Theme.backgroundColor)
 
     // One live marker per sensor actually feeding this curve, colored to
     // match that sensor's line in the Sensors tab. Falls back to a single
@@ -58,10 +55,7 @@ ColumnLayout {
             var name = selectedSensors[i];
             var v = temps[name];
             if (v === undefined) continue;
-            // Kante charts color series by their index in the sensor list (KanteLineChart).
-            var color = KanteStyle.active
-                ? KanteStyle.dataColor(availableSensors.indexOf(name))
-                : ColorGrading.sensorColor(name, darkTheme);
+            var color = ColorGrading.sensorColor(name, availableSensors, darkTheme, KanteStyle.active ? KanteStyle.dataColor : null);
             markers.push({ label: name, temp: v, color: color });
         }
         return markers;

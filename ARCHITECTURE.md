@@ -103,7 +103,6 @@ running as root does the work on the hardware; the widget only talks to that ser
 - In the Kante styles the fan curve and its markers run flat beyond the outer points, not to
   the service's end points: `KanteCurveEditor` has no setting for it yet (`AUDIT.md`,
   finding 2, fixed for the System style).
-- A sensor's colour is chosen in two pages by different rules (`AUDIT.md`, finding 3).
 - The "service unreachable" hint exists once per style with the same texts and commands
   (`AUDIT.md`, finding 4).
 - Colour bands and theme colours stand several times; the popup's header uses its own

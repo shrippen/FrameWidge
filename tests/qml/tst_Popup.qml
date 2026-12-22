@@ -66,6 +66,7 @@ Item {
             tryVerify(function() { return done; }, 2000);
 
             root.saveError = "";
+            root.thermalData = { temps: { "cpu@4c": 55 }, fans: [{ name: "APU Fan", rpm: 2200 }] };
             serviceConfig.json = "";
             popup = createTemporaryObject(popupComponent, root);
             serviceConfig.load();
@@ -94,6 +95,19 @@ Item {
             var done = false;
             MockBus.rejectSaves(message, function() { done = true; });
             tryVerify(function() { return done; }, 2000);
+        }
+
+        // One sensor, one color: the line on the Sensors page and the
+        // marker on the fan curve.
+        function test_sensorHasOneColorOnBothPages() {
+            root.thermalData = { temps: { "cpu@4c": 55, "cpu_f75303@4d": 48 }, fans: [] };
+            var sensors = findItem(popup, function(item) { return item.windowSeconds !== undefined; });
+            fanPage().selectedSensors = ["cpu@4c", "cpu_f75303@4d"];
+
+            var markers = fanPage().curveLiveMarkers;
+            compare(markers.length, 2);
+            compare(markers[0].color, sensors.sensorColor("cpu@4c"));
+            compare(markers[1].color, sensors.sensorColor("cpu_f75303@4d"));
         }
 
         function test_refusedChange_showsHintAndRealValue() {
