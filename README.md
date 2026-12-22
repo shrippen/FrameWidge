@@ -71,6 +71,10 @@ sudo systemctl restart framewidged
 kpackagetool6 -t Plasma/Applet -u package/
 ```
 
+### New versions
+
+The widget asks `https://shrippen.github.io/versions.json` at most once a day which version is the newest and shows a hint in the popup if yours is older. It is a plain download of one fixed file: no parameters, no cookies, nothing about you or your laptop (the server sees your IP address, as with any download). It never installs anything. Switch it off under **Configure → General → Updates**. The KDE Store package does not ask; Discover announces updates there.
+
 ## Uninstall
 
 ```bash

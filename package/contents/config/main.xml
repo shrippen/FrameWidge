@@ -54,6 +54,15 @@
             <label>Keep polling the service while the popup is closed (debug)</label>
             <default>false</default>
         </entry>
+        <!-- Look for a new version once a day (UpdateCheck.qml); not in the KDE Store package. -->
+        <entry name="updateCheck" type="Bool">
+            <label>Tell about new versions of FrameWidge</label>
+            <default>true</default>
+        </entry>
+        <entry name="updateMemory" type="String">
+            <label>Last answer of the look for new versions and the dismissed one (JSON)</label>
+            <default></default>
+        </entry>
     </group>
 
     <group name="FanCurvePresets">

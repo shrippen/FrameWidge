@@ -5,6 +5,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
 
 import "Kante"
+import "js/Build.js" as Build
 import "js/ColorGrading.js" as ColorGrading
 
 KCM.SimpleKCM {
@@ -14,6 +15,7 @@ KCM.SimpleKCM {
     property alias cfg_visualStyle: styleCombo.currentIndex
     property alias cfg_compactDisplay: displayCombo.currentValue
     property alias cfg_compactShowIcon: showIconCheck.checked
+    property alias cfg_updateCheck: updateCheckBox.checked
     property alias cfg_compactOverlayScale: overlayScaleField.value
 
     // The band editors are too stateful for a property alias: they hold a
@@ -68,6 +70,16 @@ KCM.SimpleKCM {
             to: 30000
             stepSize: 500
             editable: true
+        }
+
+        QQC2.CheckBox {
+            id: updateCheckBox
+            Kirigami.FormData.label: i18n("Updates:")
+            text: i18n("Tell me about new versions")
+            visible: Build.UPDATE_CHECK
+            QQC2.ToolTip.text: i18n("Asks shrippen.github.io at most once a day for the newest version. Nothing about you or your laptop is sent, nothing is installed.")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: 500
         }
 
         QQC2.ComboBox {

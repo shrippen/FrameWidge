@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 16:04+0000\n"
+"POT-Creation-Date: 2026-12-22 16:11+0000\n"
 "Language-Team: German\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -141,6 +141,20 @@ msgstr "Kante Light"
 
 msgid "Poll interval (ms):"
 msgstr "Abfrageintervall (ms):"
+
+msgid "Updates:"
+msgstr "Aktualisierungen:"
+
+msgid "Tell me about new versions"
+msgstr "Neue Versionen melden"
+
+msgid ""
+"Asks shrippen.github.io at most once a day for the newest version. Nothing "
+"about you or your laptop is sent, nothing is installed."
+msgstr ""
+"Fragt höchstens einmal am Tag bei shrippen.github.io nach der neuesten "
+"Version. Über dich und deinen Laptop wird nichts gesendet, installiert wird "
+"nichts."
 
 msgid "Tray display:"
 msgstr "Anzeige im Systemabschnitt:"
@@ -395,6 +409,12 @@ msgstr "Akku"
 
 msgid "Dismiss"
 msgstr "Ausblenden"
+
+msgid "FrameWidge %1 is available."
+msgstr "FrameWidge %1 ist verfügbar."
+
+msgid "What's new"
+msgstr "Neuerungen"
 
 msgid "Copy"
 msgstr "Kopieren"

@@ -29,6 +29,13 @@ Item {
     property alias configData: serviceConfig.values
     property alias saveError: serviceConfig.saveError
 
+    readonly property QtObject updateCheck: QtObject {
+        property bool available: false
+        property string latestVersion: "1.5"
+        property string latestUrl: "https://example.org"
+        function dismiss() { available = false; }
+    }
+
     UI.ServiceConfig { id: serviceConfig }
 
     function saveConfig(patch, callback) { serviceConfig.save(patch, callback); }
@@ -197,6 +204,18 @@ Item {
             var page = row.find();
             verify(page.implicitWidth <= popup.fixedWidth, "needs " + page.implicitWidth + ", has " + popup.fixedWidth);
             root.thermalData = before;
+        }
+
+        function test_newVersion_showsHintUntilDismissed() {
+            var hint = findChild(popup, "updateHint");
+            compare(hint.visible, false);
+
+            root.updateCheck.available = true;
+            tryCompare(hint, "visible", true);
+            verify(hint.text.indexOf("1.5") >= 0, hint.text);
+
+            hint.actions[1].trigger();
+            tryCompare(hint, "visible", false);
         }
 
         function test_savedChange_clearsTheHint() {

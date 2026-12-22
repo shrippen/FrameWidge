@@ -192,6 +192,29 @@ ColumnLayout {
             }
         }
 
+        Kirigami.InlineMessage {
+            id: updateHint
+            objectName: "updateHint"
+            KanteMessageSkin { message: updateHint }
+            Layout.fillWidth: true
+            Layout.margins: Kirigami.Units.smallSpacing
+            type: Kirigami.MessageType.Information
+            visible: root.updateCheck.available
+            text: i18n("FrameWidge %1 is available.", root.updateCheck.latestVersion)
+            actions: [
+                Kirigami.Action {
+                    icon.name: "internet-services"
+                    text: i18n("What's new")
+                    onTriggered: Qt.openUrlExternally(root.updateCheck.latestUrl)
+                },
+                Kirigami.Action {
+                    icon.name: "dialog-close"
+                    text: i18n("Dismiss")
+                    onTriggered: root.updateCheck.dismiss()
+                }
+            ]
+        }
+
         // Tab content - scrollable so a popup squeezed shorter than its
         // contents still lets you reach every control, instead of clipping
         // the bottom of the page off under the panel.

@@ -132,7 +132,7 @@ Goal: close remaining gaps vs. the web UI (where valuable) and prepare for a sta
 
 A hint when a newer release exists, for installs nothing else updates. Format and rules: `shrippen.github.io/overview/VERSIONS.md`.
 
-- [ ] Only in the package attached to Gitea/GitHub releases (installed with `kpackagetool6`); the KDE Store and AUR build leaves it out, because Discover announces updates there. Build switch in the packaging script, checked like the demo exclusion
-- [ ] `KanteUpdateCheck { project: "framewidge"; version: Plasmoid.metaData.version; enabled: … }` with `KanteCallout` (link, dismiss); config keys `updateCheck` (default on) and `updateMemory` (persist `memory`); always off in demo mode
-- [ ] README: what is fetched (`https://shrippen.github.io/versions.json`, no parameters, at most once a day) and how to switch it off
+- [x] Only in the package attached to Gitea/GitHub releases (installed with `kpackagetool6`); the KDE Store and AUR build leaves it out, because Discover announces updates there. Build switch in the packaging script, checked like the demo exclusion
+- [x] `KanteUpdateCheck { project: "framewidge"; version: Plasmoid.metaData.version; enabled: … }` with a message in the popup (link, dismiss); config keys `updateCheck` (default on) and `updateMemory` (persist `memory`); always off in demo mode
+- [x] README: what is fetched (`https://shrippen.github.io/versions.json`, no parameters, at most once a day) and how to switch it off
 - [ ] After every release run `python3 ../shrippen.github.io/overview/tools/build-versions.py` and commit `docs/versions.json` there

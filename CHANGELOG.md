@@ -4,6 +4,9 @@
 
 ### English
 
+#### New
+- The popup tells you when a newer FrameWidge is out, with a link to what is new. It asks at most once a day and sends nothing about you; switch it off in the settings. The KDE Store package leaves it to Discover.
+
 #### Improved
 - `install.sh` checks the programs it downloads: the service against the release's `SHA256SUMS`, `framework_tool` (if you have none; now the fixed version 0.6.6) against Framework's file. A wrong checksum stops it before anything is installed.
 
@@ -19,6 +22,9 @@
 - The website in the widget's About page is FrameWidge's own, no longer that of framework-control.
 
 ### Deutsch
+
+#### Neu
+- Das Popup sagt, wenn es ein neueres FrameWidge gibt, mit Link zu den Neuerungen. Es fragt höchstens einmal am Tag und sendet nichts über dich; abschaltbar in den Einstellungen. Beim Paket aus dem KDE Store meldet das Discover.
 
 #### Verbessert
 - `install.sh` prüft die Programme, die es lädt: den Dienst gegen die `SHA256SUMS` des Releases, `framework_tool` (falls noch keins da ist; jetzt fest Version 0.6.6) gegen die Datei von Framework. Eine falsche Prüfsumme bricht ab, bevor etwas installiert wird.

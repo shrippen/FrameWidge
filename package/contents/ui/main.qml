@@ -39,6 +39,13 @@ PlasmoidItem {
     // Why the last change was refused; "" once one is saved or the hint is dismissed.
     property alias saveError: serviceConfig.saveError
 
+    readonly property UpdateCheck updateCheck: UpdateCheck {
+        version: Plasmoid.metaData.version
+        allowed: plasmoid.configuration.updateCheck
+        memory: plasmoid.configuration.updateMemory
+        onMemoryChanged: plasmoid.configuration.updateMemory = memory
+    }
+
     // Computed
     property real cpuTemp: Readings.cpuTemp(thermalData)
     property int fanRpm: Readings.fanRpm(thermalData)

@@ -33,6 +33,9 @@ start_backend() {   # [plan file]
     # A copy of the package, so the installed widget stays untouched.
     PACKAGE="${WORK}/package"
     cp -a "${ROOT}/package" "${PACKAGE}"
+    # No request for new versions from a demo.
+    sed -i 's/^var UPDATE_CHECK = true;$/var UPDATE_CHECK = false;/' "${PACKAGE}/contents/ui/js/Build.js"
+    grep -q '^var UPDATE_CHECK = false;$' "${PACKAGE}/contents/ui/js/Build.js" || { echo "update check still on in the demo"; exit 1; }
     # The screenshot runner is internal and only exists in this copy.
     cp "${ROOT}/demo/ScreenshotRunner.qml" "${PACKAGE}/contents/ui/"
     python3 - "${PACKAGE}/contents/ui/main.qml" <<'PY'
