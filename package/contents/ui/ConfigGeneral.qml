@@ -72,6 +72,7 @@ KCM.SimpleKCM {
 
         QQC2.ComboBox {
             id: displayCombo
+            objectName: "displayCombo"
             Kirigami.FormData.label: i18n("Tray display:")
             model: [
                 { value: "temp", text: i18n("CPU Temperature") },
@@ -110,13 +111,14 @@ KCM.SimpleKCM {
 
         QQC2.Label {
             Kirigami.FormData.isSection: true
-            text: i18n("Overlay text colors by value")
-            visible: displayCombo.currentValue !== "icon"
+            text: i18n("Colors by value")
         }
 
         BandEditor {
             id: tempBands
-            visible: displayCombo.currentValue !== "icon" && !KanteStyle.active
+            objectName: "tempBands"
+            // Always: the dots on the icon and in the popup use them too.
+            visible: !KanteStyle.active
             mode: "temp"
             title: i18n("CPU temperature")
             unit: "°C"
@@ -126,13 +128,14 @@ KCM.SimpleKCM {
         }
 
         KanteBandSection {
-            visible: displayCombo.currentValue !== "icon" && KanteStyle.active
+            visible: KanteStyle.active
             source: tempBands
             Layout.fillWidth: true
         }
 
         BandEditor {
             id: rpmBands
+            objectName: "rpmBands"
             visible: displayCombo.currentValue !== "icon" && !KanteStyle.active
             mode: "rpm"
             title: i18n("Fan speed")
@@ -150,6 +153,7 @@ KCM.SimpleKCM {
 
         BandEditor {
             id: socBands
+            objectName: "socBands"
             visible: displayCombo.currentValue !== "icon" && !KanteStyle.active
             mode: "soc"
             title: i18n("Battery charge")

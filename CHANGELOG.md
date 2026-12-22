@@ -9,7 +9,7 @@
 - When the service refuses a change (no permission, an invalid value), the popup says so and shows the values that are really in effect. Until now the control stayed on a value that was never set.
 - The curve editor (System style) draws the curve to 0 % at 0 °C and 100 % at 100 °C, as the service runs it. Past the last point the marker showed too little: 80 % where the fan ran at 90 %.
 - A sensor has the same color on the Sensors and the Fan tab (System style).
-- The temperature dots in the popup's header and on the tray icon follow the color bands you set for the tray. At 82 °C the tray number was red and the dot in the popup yellow. With the default bands the dots turn yellow above 60 °C (was 70) and red above 80 °C (was 85).
+- The temperature dots in the popup's header and on the tray icon follow the color bands you set for the tray. At 82 °C the tray number was red and the dot in the popup yellow. With the default bands the dots turn yellow above 60 °C (was 70) and red above 80 °C (was 85). With "Icon only" the settings show the temperature bands too.
 
 ### Deutsch
 
@@ -18,7 +18,7 @@
 - Lehnt der Dienst eine Änderung ab (keine Berechtigung, ungültiger Wert), sagt das Popup es und zeigt wieder die Werte, die wirklich gelten. Bisher blieb der Regler auf einem Wert stehen, der nie gesetzt wurde.
 - Der Kurveneditor (Stil System) zeichnet die Kurve bis 0 % bei 0 °C und 100 % bei 100 °C, so wie der Dienst sie fährt. Hinter dem letzten Punkt zeigte die Markierung zu wenig: 80 %, wo der Lüfter mit 90 % lief.
 - Ein Sensor hat auf den Seiten Sensoren und Lüfter dieselbe Farbe (Stil System).
-- Die Temperaturpunkte in der Kopfzeile des Popups und auf dem Leistensymbol folgen den Farbstufen, die du für die Leiste einstellst. Bei 82 °C war die Zahl in der Leiste rot und der Punkt im Popup gelb. Mit den Vorgaben werden die Punkte ab 60 °C gelb (bisher 70) und ab 80 °C rot (bisher 85).
+- Die Temperaturpunkte in der Kopfzeile des Popups und auf dem Leistensymbol folgen den Farbstufen, die du für die Leiste einstellst. Bei 82 °C war die Zahl in der Leiste rot und der Punkt im Popup gelb. Mit den Vorgaben werden die Punkte ab 60 °C gelb (bisher 70) und ab 80 °C rot (bisher 85). Auch bei „Nur Symbol“ zeigen die Einstellungen die Temperaturstufen.
 
 ## [1.4.1] — 2026-11-09
 
