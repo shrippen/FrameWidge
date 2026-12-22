@@ -85,3 +85,21 @@ fn own_curves_go_on_when_a_fan_stops_reporting() {
     s.sys("class/hwmon/hwmon11/temp2_input", "95000");
     s.wait_until(|| s.called("--fansetduty 0 90") && s.called("--fansetduty 1 83"));
 }
+
+#[test]
+fn a_fan_set_once_is_followed_on() {
+    // Its speed is gone before a second reading confirmed the fan count.
+    let s = Service::start(Setup {
+        name: "perfan-early",
+        ..Setup::default()
+    });
+    s.sys("class/hwmon/hwmon11/fan2_input", "2300");
+    s.set_config(json!({ "fan": { "mode": "curve",
+        "curve": { "points": [[40, 20], [80, 60]], "poll_ms": 2000 },
+        "overrides": [{ "index": 1, "curve": { "points": [[40, 10], [80, 30]] } }] } }))
+        .unwrap();
+    s.wait_until(|| s.called("--fansetduty 1 26"));
+    fs::remove_file(s.dir.join("sys/class/hwmon/hwmon11/fan1_input")).unwrap();
+    s.sys("class/hwmon/hwmon11/temp2_input", "95000");
+    s.wait_until(|| s.called("--fansetduty 0 90") && s.called("--fansetduty 1 83"));
+}

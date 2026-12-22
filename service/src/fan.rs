@@ -169,9 +169,14 @@ impl Fans {
             return;
         }
 
-        // The known count: a fan that fails to read hides the ones after it.
-        let fans = self.fan_count.unwrap_or(0).max(thermal.fans.len());
-        for i in 0..fans as u32 {
+        // A fan that fails to read hides the ones after it. So also the known
+        // ones, and those already set: none may stay at its last duty.
+        let known = self.fan_count.unwrap_or(0).max(thermal.fans.len()) as u32;
+        let set = self.steppers.keys().filter_map(|fan| match fan {
+            Fan::Index(i) => Some(i + 1),
+            Fan::All => None,
+        });
+        for i in 0..set.max().unwrap_or(0).max(known) {
             let own = fan
                 .overrides
                 .iter()
