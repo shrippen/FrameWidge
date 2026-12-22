@@ -16,6 +16,9 @@ KCM.SimpleKCM {
     property alias cfg_compactDisplay: displayCombo.currentValue
     property alias cfg_compactShowIcon: showIconCheck.checked
     property alias cfg_updateCheck: updateCheckBox.checked
+    property alias cfg_tempAlert: tempAlertCheck.checked
+    property alias cfg_tempAlertC: tempAlertField.value
+    property alias cfg_tempAlertSeconds: tempAlertSecondsField.value
     property alias cfg_compactOverlayScale: overlayScaleField.value
 
     // The band editors are too stateful for a property alias: they hold a
@@ -70,6 +73,38 @@ KCM.SimpleKCM {
             to: 30000
             stepSize: 500
             editable: true
+        }
+
+        QQC2.CheckBox {
+            id: tempAlertCheck
+            Kirigami.FormData.label: i18n("Heat warning:")
+            text: i18n("Notify me when the CPU stays hot")
+            QQC2.ToolTip.text: i18n("Reads the temperature every 10 seconds, also while the popup is closed.")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: 500
+        }
+
+        QQC2.SpinBox {
+            id: tempAlertField
+            Kirigami.FormData.label: i18n("Above:")
+            from: 50
+            to: 110
+            editable: true
+            enabled: tempAlertCheck.checked
+            textFromValue: function(value, locale) { return i18n("%1 °C", value) }
+            valueFromText: function(text, locale) { return parseInt(text) }
+        }
+
+        QQC2.SpinBox {
+            id: tempAlertSecondsField
+            Kirigami.FormData.label: i18n("For longer than:")
+            from: 10
+            to: 3600
+            stepSize: 10
+            editable: true
+            enabled: tempAlertCheck.checked
+            textFromValue: function(value, locale) { return i18n("%1 s", value) }
+            valueFromText: function(text, locale) { return parseInt(text) }
         }
 
         QQC2.CheckBox {

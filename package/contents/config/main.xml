@@ -63,6 +63,19 @@
             <label>Last answer of the look for new versions and the dismissed one (JSON)</label>
             <default></default>
         </entry>
+        <!-- Notification when the CPU stays above tempAlertC for tempAlertSeconds. -->
+        <entry name="tempAlert" type="Bool">
+            <label>Warn when the CPU stays hot; keeps polling with the popup closed</label>
+            <default>false</default>
+        </entry>
+        <entry name="tempAlertC" type="Int">
+            <label>Temperature in °C above which the warning counts</label>
+            <default>95</default>
+        </entry>
+        <entry name="tempAlertSeconds" type="Int">
+            <label>Seconds above it until the warning</label>
+            <default>60</default>
+        </entry>
     </group>
 
     <group name="FanCurvePresets">

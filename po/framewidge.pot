@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 16:11+0000\n"
+"POT-Creation-Date: 2026-12-22 16:13+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -138,6 +138,27 @@ msgid "Kante Light"
 msgstr ""
 
 msgid "Poll interval (ms):"
+msgstr ""
+
+msgid "Heat warning:"
+msgstr ""
+
+msgid "Notify me when the CPU stays hot"
+msgstr ""
+
+msgid "Reads the temperature every 10 seconds, also while the popup is closed."
+msgstr ""
+
+msgid "Above:"
+msgstr ""
+
+msgid "%1 °C"
+msgstr ""
+
+msgid "For longer than:"
+msgstr ""
+
+msgid "%1 s"
 msgstr ""
 
 msgid "Updates:"
@@ -309,9 +330,6 @@ msgstr ""
 msgid "Duty:"
 msgstr ""
 
-msgid "%1 °C"
-msgstr ""
-
 msgid "Hysteresis (°C):"
 msgstr ""
 
@@ -478,6 +496,14 @@ msgid "Window:"
 msgstr ""
 
 msgid "no reply from the service"
+msgstr ""
+
+msgid "Framework laptop is hot"
+msgstr ""
+
+msgid ""
+"The CPU has been above %1 °C for %2 seconds, now %3 °C. Check the fan curve "
+"and the vents."
 msgstr ""
 
 msgid "Service offline"

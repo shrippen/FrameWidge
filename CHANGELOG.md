@@ -5,6 +5,7 @@
 ### English
 
 #### New
+- A notification when the CPU stays above a temperature you set for longer than you set (settings, "Heat warning", off by default). It comes once until the CPU has cooled down again.
 - The popup tells you when a newer FrameWidge is out, with a link to what is new. It asks at most once a day and sends nothing about you; switch it off in the settings. The KDE Store package leaves it to Discover.
 
 #### Improved
@@ -24,6 +25,7 @@
 ### Deutsch
 
 #### Neu
+- Eine Benachrichtigung, wenn die CPU länger als eingestellt heißer als eingestellt ist (Einstellungen, „Hitzewarnung“, voreingestellt aus). Sie kommt einmal, bis die CPU wieder abgekühlt ist.
 - Das Popup sagt, wenn es ein neueres FrameWidge gibt, mit Link zu den Neuerungen. Es fragt höchstens einmal am Tag und sendet nichts über dich; abschaltbar in den Einstellungen. Beim Paket aus dem KDE Store meldet das Discover.
 
 #### Verbessert

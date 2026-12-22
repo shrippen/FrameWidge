@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 16:11+0000\n"
+"POT-Creation-Date: 2026-12-22 16:13+0000\n"
 "Language-Team: German\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -141,6 +141,28 @@ msgstr "Kante Light"
 
 msgid "Poll interval (ms):"
 msgstr "Abfrageintervall (ms):"
+
+msgid "Heat warning:"
+msgstr "Hitzewarnung:"
+
+msgid "Notify me when the CPU stays hot"
+msgstr "Benachrichtigen, wenn die CPU heiß bleibt"
+
+msgid ""
+"Reads the temperature every 10 seconds, also while the popup is closed."
+msgstr "Liest die Temperatur alle 10 Sekunden, auch bei geschlossenem Popup."
+
+msgid "Above:"
+msgstr "Über:"
+
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgid "For longer than:"
+msgstr "Länger als:"
+
+msgid "%1 s"
+msgstr "%1 s"
 
 msgid "Updates:"
 msgstr "Aktualisierungen:"
@@ -323,9 +345,6 @@ msgstr "Alle"
 
 msgid "Duty:"
 msgstr "Leistung:"
-
-msgid "%1 °C"
-msgstr "%1 °C"
 
 msgid "Hysteresis (°C):"
 msgstr "Hysterese (°C):"
@@ -510,6 +529,16 @@ msgstr "Zeitraum:"
 
 msgid "no reply from the service"
 msgstr "keine Antwort vom Dienst"
+
+msgid "Framework laptop is hot"
+msgstr "Framework-Laptop ist heiß"
+
+msgid ""
+"The CPU has been above %1 °C for %2 seconds, now %3 °C. Check the fan curve "
+"and the vents."
+msgstr ""
+"Die CPU ist seit %2 Sekunden über %1 °C, jetzt %3 °C. Prüfe die Lüfterkurve "
+"und die Lüftungsschlitze."
 
 msgid "Service offline"
 msgstr "Dienst offline"

@@ -46,6 +46,13 @@ PlasmoidItem {
         onMemoryChanged: plasmoid.configuration.updateMemory = memory
     }
 
+    readonly property TempWarning tempWarning: TempWarning {
+        active: plasmoid.configuration.tempAlert
+        limitC: plasmoid.configuration.tempAlertC
+        seconds: plasmoid.configuration.tempAlertSeconds
+    }
+    onThermalDataChanged: tempWarning.reading(cpuTemp)
+
     // Computed
     property real cpuTemp: Readings.cpuTemp(thermalData)
     property int fanRpm: Readings.fanRpm(thermalData)
@@ -77,11 +84,16 @@ PlasmoidItem {
 
     // By default polling only runs while the popup is open. Background
     // polling (to keep the tray overlay live with the popup closed) is
-    // opt-in via the debug setting on the System Info KCM page; the idle
+    // opt-in: the debug setting on the System Info KCM page, or the
+    // temperature warning, which has nothing to watch without it. The idle
     // multiplier still applies there, since sub-2s precision isn't needed
     // for a widget just sitting in the tray.
     readonly property int idlePollMultiplier: 5
-    readonly property bool pollingActive: root.expanded || plasmoid.configuration.debugBackgroundPolling
+    readonly property bool pollingActive: root.expanded || plasmoid.configuration.debugBackgroundPolling || tempWarning.active
+    // The warning needs readings close enough together (TempAlert.MAX_GAP_MS).
+    readonly property int warningPollMs: 10000
+    readonly property int idlePollMs: Math.min(plasmoid.configuration.pollIntervalMs * idlePollMultiplier,
+                                               tempWarning.active ? warningPollMs : Infinity)
 
     Timer {
         id: healthTimer
@@ -98,7 +110,7 @@ PlasmoidItem {
 
     Timer {
         id: dataTimer
-        interval: Math.max(1000, plasmoid.configuration.pollIntervalMs * (root.expanded ? 1 : root.idlePollMultiplier))
+        interval: Math.max(1000, root.expanded ? plasmoid.configuration.pollIntervalMs : root.idlePollMs)
         running: root.serviceOnline && root.pollingActive
         repeat: true
         triggeredOnStart: true
