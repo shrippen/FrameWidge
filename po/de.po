@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 16:03+0000\n"
+"POT-Creation-Date: 2026-12-22 16:04+0000\n"
 "Language-Team: German\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -396,6 +396,12 @@ msgstr "Akku"
 msgid "Dismiss"
 msgstr "Ausblenden"
 
+msgid "Copy"
+msgstr "Kopieren"
+
+msgid "Copied"
+msgstr "Kopiert"
+
 msgid "Service Not Reachable"
 msgstr "Dienst nicht erreichbar"
 
@@ -436,14 +442,8 @@ msgstr "Aktualisieren:"
 msgid "Install:"
 msgstr "Installieren:"
 
-msgid "Copy"
-msgstr "Kopieren"
-
 msgid "Already installed? Start the service:"
 msgstr "Schon installiert? Dienst starten:"
-
-msgid "Copied"
-msgstr "Kopiert"
 
 msgid "Power Saver"
 msgstr "Energie sparen"
