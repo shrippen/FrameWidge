@@ -12,6 +12,7 @@
 - `install.sh` checks the programs it downloads: the service against the release's `SHA256SUMS`, `framework_tool` (if you have none; now the fixed version 0.6.6) against Framework's file. A wrong checksum stops it before anything is installed.
 
 #### Fixed
+- On Intel laptops the temperature in the tray, the tooltip and the popup's header is the CPU's. It was the battery's, the first sensor in the list.
 - With several fans (Framework 16) the tray, the tooltip and the Fan tab show the fastest one, no longer only the first. A fan standing still reads 0 RPM instead of nothing.
 - Long sensor names, such as the four of a Framework 13 AMD, no longer push the Sensors and Fan tabs past the popup's edge; the check boxes wrap.
 - A manual duty of 0 % is shown as 0 %. The Fan tab showed 50 % and would have set it with the next change.
@@ -32,6 +33,7 @@
 - `install.sh` prüft die Programme, die es lädt: den Dienst gegen die `SHA256SUMS` des Releases, `framework_tool` (falls noch keins da ist; jetzt fest Version 0.6.6) gegen die Datei von Framework. Eine falsche Prüfsumme bricht ab, bevor etwas installiert wird.
 
 #### Behoben
+- Auf Intel-Geräten ist die Temperatur in Leiste, Tooltip und Kopfzeile des Popups die der CPU. Es war die des Akkus, des ersten Sensors in der Liste.
 - Bei mehreren Lüftern (Framework 16) zeigen Leiste, Tooltip und die Seite Lüfter den schnellsten, nicht mehr nur den ersten. Ein stehender Lüfter steht als 0 U/min da statt gar nicht.
 - Lange Sensornamen, etwa die vier eines Framework 13 AMD, schieben die Seiten Sensoren und Lüfter nicht mehr über den Rand des Popups; die Kästchen brechen um.
 - Eine manuelle Leistung von 0 % steht als 0 % da. Die Seite Lüfter zeigte 50 % und hätte sie mit der nächsten Änderung gesetzt.

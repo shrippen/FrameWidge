@@ -51,7 +51,8 @@ PlasmoidItem {
         limitC: plasmoid.configuration.tempAlertC
         seconds: plasmoid.configuration.tempAlertSeconds
     }
-    onThermalDataChanged: tempWarning.reading(cpuTemp)
+    // Not cpuTemp: its binding may still hold the reading before.
+    onThermalDataChanged: tempWarning.reading(Readings.cpuTemp(thermalData))
 
     // Computed
     property real cpuTemp: Readings.cpuTemp(thermalData)

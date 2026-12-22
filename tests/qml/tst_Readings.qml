@@ -20,10 +20,20 @@ TestCase {
         compare(Readings.fanRpm({ temps: {}, fans: row.fans }), row.rpm);
     }
 
-    function test_cpuTemp() {
-        compare(Readings.cpuTemp({ temps: { "battery": 30, "cpu@4c": 55 } }), 55);
-        compare(Readings.cpuTemp({ temps: { "battery": 30 } }), 30, "without an APU sensor the first one");
-        compare(Readings.cpuTemp({ temps: {} }), -1);
+    // Names in framework_tool's EXAMPLES.md and Framework's EC sources (hx20, hx30).
+    function test_cpuTemp_data() {
+        return [
+            { tag: "AMD", temps: { "cpu@4c": 55, "cpu_f75303@4d": 48, "local_f75303@4d": 40 }, cpu: 55 },
+            { tag: "Intel Core Ultra", temps: { "battery_temp@b": 32, "cpu_f75303@4d": 41, "local_f75397@4c": 40, "peci-temp": 42 }, cpu: 42 },
+            { tag: "Intel 11th to 13th Gen", temps: { "Battery": 32, "PECI": 71, "cpu_f75303@4d": 60 }, cpu: 71 },
+            { tag: "PECI off", temps: { "Battery": 32, "cpu_f75303@4d": 60 }, cpu: 60 },
+            { tag: "unknown names: the hottest", temps: { "a": 30, "b": 64, "c": 40 }, cpu: 64 },
+            { tag: "none", temps: {}, cpu: -1 }
+        ];
+    }
+
+    function test_cpuTemp(row) {
+        compare(Readings.cpuTemp({ temps: row.temps }), row.cpu);
     }
 
     function test_beforeTheFirstAnswer() {

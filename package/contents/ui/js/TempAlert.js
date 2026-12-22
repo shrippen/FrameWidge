@@ -7,8 +7,9 @@
 var REARM_C = 5;
 
 // Readings further apart than this do not add up to one stretch: the laptop
-// slept, the service was away or the clock was changed.
-var MAX_GAP_MS = 30000;
+// slept, the service was away or the clock was changed. Above the slowest poll
+// interval of the settings (30 s).
+var MAX_GAP_MS = 45000;
 
 function start() {
     return { sinceMs: 0, lastMs: 0, warned: false };

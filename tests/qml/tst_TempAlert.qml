@@ -40,6 +40,18 @@ TestCase {
         compare(warnings(stretch(95, 8).concat([85], stretch(95, 8))), [60, 150]);
     }
 
+    // The slowest poll the settings allow, each a little late.
+    function test_slowestPoll_stillWarns() {
+        var state = TempAlert.start();
+        var warned = false;
+        for (var i = 0; i < 5; i++) {
+            var result = TempAlert.step(state, 95, 1000 + i * 30100, limit);
+            state = result.state;
+            warned = warned || result.warn;
+        }
+        compare(warned, true);
+    }
+
     function test_sleep_startsAnew_data() {
         return [
             { tag: "slept an hour", jumpMs: 3600000 },

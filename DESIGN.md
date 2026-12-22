@@ -55,7 +55,7 @@ The service owns `io.github.shrippen.FrameWidge` on the system bus; the widget c
 
 ## Polling
 
-Polling only runs while the popup is open; background polling (live tray overlay with the popup closed) is opt-in via the `debugBackgroundPolling` setting on the System Info KCM page. framework-control logged every HTTP request to the journal, which was the reason for the opt-in; framewidged logs no calls, so this default can be revisited.
+Polling only runs while the popup is open; background polling (live tray overlay with the popup closed) is opt-in via the `debugBackgroundPolling` setting on the System Info KCM page, and runs while the heat warning is on (`tempAlert`, every 10 s at most). framework-control logged every HTTP request to the journal, which was the reason for the opt-in; framewidged logs no calls, so this default can be revisited.
 
 ---
 
