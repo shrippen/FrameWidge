@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-09 18:46+0100\n"
+"POT-Creation-Date: 2026-12-22 15:45+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -186,6 +186,9 @@ msgid "Fan speed"
 msgstr ""
 
 msgid "Battery charge"
+msgstr ""
+
+msgid "Setting not saved: %1"
 msgstr ""
 
 msgid "Service version:"
@@ -377,19 +380,7 @@ msgstr ""
 msgid "Battery"
 msgstr ""
 
-msgid "Service offline"
-msgstr ""
-
-msgid "Service out of date"
-msgstr ""
-
-msgid "framework_tool not found"
-msgstr ""
-
-msgid "Battery: %1%"
-msgstr ""
-
-msgid "Connected"
+msgid "Dismiss"
 msgstr ""
 
 msgid "Service Not Reachable"
@@ -427,10 +418,10 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-msgid "Copied"
+msgid "Already installed? Start the service:"
 msgstr ""
 
-msgid "Already installed? Start the service:"
+msgid "Copied"
 msgstr ""
 
 msgid "Power Saver"
@@ -467,4 +458,22 @@ msgid "Waiting for sensor data…"
 msgstr ""
 
 msgid "Window:"
+msgstr ""
+
+msgid "no reply from the service"
+msgstr ""
+
+msgid "Service offline"
+msgstr ""
+
+msgid "Service out of date"
+msgstr ""
+
+msgid "framework_tool not found"
+msgstr ""
+
+msgid "Battery: %1%"
+msgstr ""
+
+msgid "Connected"
 msgstr ""

@@ -53,7 +53,7 @@ Goal: the widget behaves correctly under normal and adverse conditions before an
 - [ ] Fix B5: remove the dead `Api.get` call in `SettingsPage`'s log fetch; keep only the raw XHR, add an error label.
 - [ ] Fix B6/B7: introduce a single source of truth — have pages read initial state from `root.configData` (populated once at startup + after every save) instead of each doing its own `/api/config` fetch, and re-sync local mirrors whenever `root.configData` changes elsewhh. Use the existing `configLoaded` flags to gate control visibility/enablement until first load completes.
 - [ ] Remove dead code: `debounce`/`debouncedPost` stubs in `Api.js` (replace with a real shared debounce helper used by Phase 0's slider fix, or delete if each page rolls its own `Timer`), the unused `colors` array in `SensorsPage.qml`.
-- [ ] Add basic failure feedback: a transient inline banner/toast when `saveConfig` fails, instead of silently reverting.
+- [x] Add basic failure feedback: an inline message when `saveConfig` fails, instead of silently reverting.
 
 ### Phase 1 — State & reliability hardening
 Goal: make multi-tab / multi-instance state consistent and robust to backend hiccups.

@@ -179,6 +179,23 @@ ColumnLayout {
 
         Kirigami.Separator { Layout.fillWidth: true }
 
+        // A change the service refused; the page shows the real values again.
+        Kirigami.InlineMessage {
+            id: saveErrorHint
+            objectName: "saveErrorHint"
+            KanteMessageSkin { message: saveErrorHint }
+            Layout.fillWidth: true
+            Layout.margins: Kirigami.Units.smallSpacing
+            type: Kirigami.MessageType.Error
+            visible: root.saveError !== ""
+            text: i18n("Setting not saved: %1", root.saveError)
+            actions: Kirigami.Action {
+                icon.name: "dialog-close"
+                text: i18n("Dismiss")
+                onTriggered: root.saveError = ""
+            }
+        }
+
         // Tab content - scrollable so a popup squeezed shorter than its
         // contents still lets you reach every control, instead of clipping
         // the bottom of the page off under the panel.

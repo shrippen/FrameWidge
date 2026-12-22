@@ -12,6 +12,8 @@ A second, test-only interface io.github.shrippen.FrameWidge.Mock has:
   Reset()    -> clears the request log and resets the config to its initial defaults.
   SetApi(i)  -> Health() reports this api level, as an older service would (demo screenshot of
                the update hint), until Reset().
+  RejectSaves(s) -> SetConfig and SetPowerProfile fail with this message, as without polkit's
+               consent, until Reset().
   AddFutureSample() -> ThermalHistory starts with a sample an hour ahead, as after the clock
                was set back (dual boot, RTC in local time), until Reset().
 
@@ -49,6 +51,7 @@ INTROSPECTION = f"""
     <method name="Requests"><arg type="s" direction="out"/></method>
     <method name="Reset"/>
     <method name="AddFutureSample"/>
+    <method name="RejectSaves"><arg name="message" type="s" direction="in"/></method>
     <method name="SetApi"><arg name="level" type="i" direction="in"/></method>
     <method name="Shots"><arg type="s" direction="out"/></method>
   </interface>
@@ -134,6 +137,7 @@ class State:
         self.power = copy.deepcopy(POWER)
         self.requests = []
         self.future = False
+        self.reject = ""
         self.api = API_LEVEL
         self.version = "mock-1.0"
 
@@ -180,8 +184,12 @@ MOCK_HANDLERS = {
     "Reset": lambda: STATE.reset(),
     "AddFutureSample": lambda: setattr(STATE, "future", True),
     "SetApi": set_api,
+    "RejectSaves": lambda message: setattr(STATE, "reject", message),
     "Shots": lambda: json.dumps(SHOTS),
 }
+
+
+WRITES = ("SetConfig", "SetPowerProfile")
 
 
 def on_call(_conn, _sender, _path, interface, member, params, invocation):
@@ -189,6 +197,9 @@ def on_call(_conn, _sender, _path, interface, member, params, invocation):
     handlers = HANDLERS if interface == INTERFACE else MOCK_HANDLERS
     if interface == INTERFACE:
         STATE.requests.append({"member": member, "args": args})
+        if member in WRITES and STATE.reject:
+            invocation.return_dbus_error("org.freedesktop.DBus.Error.AccessDenied", STATE.reject)
+            return
     try:
         reply = handlers[member](*args)
     except (KeyError, ValueError) as error:

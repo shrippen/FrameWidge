@@ -33,7 +33,10 @@ PlasmoidItem {
     property var powerData: null
 
     // Config data
-    property var configData: null
+    ServiceConfig { id: serviceConfig }
+    property alias configData: serviceConfig.values
+    // Why the last change was refused; "" once one is saved or the hint is dismissed.
+    property alias saveError: serviceConfig.saveError
 
     // Computed
     property real cpuTemp: {
@@ -154,30 +157,13 @@ PlasmoidItem {
         loadConfig();
     }
 
-    // Last config handed to the pages, as JSON: they reseed only on a real
-    // change, so an edit waiting for its debounced save is not reset.
-    property string configJson: ""
-
-    function loadConfig() {
-        Api.get("Config", function(ok, data) {
-            if (!ok || !data) return;
-            var json = JSON.stringify(data);
-            if (json === configJson) return;
-            configJson = json;
-            configData = data;
-        });
-    }
-
-    function saveConfig(patch, callback) {
-        Api.setConfig(patch, function(ok, data) {
-            if (ok) loadConfig();
-            if (callback) callback(ok);
-        });
-    }
+    function loadConfig() { serviceConfig.load(); }
+    function saveConfig(patch, callback) { serviceConfig.save(patch, callback); }
 
     // name: one of powerData.profile.available
     function setPowerProfile(name, callback) {
-        Api.setPowerProfile(name, function(ok) {
+        Api.setPowerProfile(name, function(ok, data, error) {
+            serviceConfig.report(ok, error);
             if (ok) pollData();
             if (callback) callback(ok);
         });

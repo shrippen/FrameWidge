@@ -35,14 +35,29 @@ KCM.SimpleKCM {
         Api.get("Versions", function(ok, data) {
             if (ok && data) page.versionsInfo = data;
         });
-        Api.get("Config", function(ok, data) {
-            if (ok && data && data.telemetry) page.telemetryPollMs = data.telemetry.poll_ms || 2000;
-        });
+        serviceConfig.load();
+    }
+
+    readonly property ServiceConfig serviceConfig: ServiceConfig {
+        onValuesChanged: page.telemetryPollMs = values.telemetry.poll_ms
+    }
+
+    function setTelemetryPoll(ms) {
+        telemetryPollMs = ms;
+        serviceConfig.save({ telemetry: { poll_ms: ms } });
     }
 
     ColumnLayout {
         width: page.width
         spacing: Kirigami.Units.smallSpacing
+
+        // A change the service refused; the field shows the real value again.
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            type: Kirigami.MessageType.Error
+            visible: page.serviceConfig.saveError !== ""
+            text: i18n("Setting not saved: %1", page.serviceConfig.saveError)
+        }
 
         Kirigami.FormLayout {
             Layout.fillWidth: true
@@ -83,10 +98,7 @@ KCM.SimpleKCM {
                 stepSize: 500
                 value: page.telemetryPollMs
                 editable: true
-                onValueModified: {
-                    page.telemetryPollMs = value;
-                    Api.setConfig({ telemetry: { poll_ms: value } });
-                }
+                onValueModified: page.setTelemetryPoll(value)
             }
         }
 

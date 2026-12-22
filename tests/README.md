@@ -23,10 +23,13 @@ Test-only interface of the mock (`io.github.shrippen.FrameWidge.Mock`, called th
 
 - `Requests()`: log of received calls. Asserts a debounced slider drag sends one call, not one per pixel.
 - `Reset()`: clears the log, resets the config to defaults.
+- `RejectSaves(message)`: changes fail with this message until `Reset()`.
 
 The service has its own tests: `cargo test` in `service/` (unit tests, and the real binary on a private bus with a fake `framework_tool`, sysfs and power-profiles-daemon).
 
 `tst_KanteStyle.qml` checks that the `visualStyle` setting maps to `KanteStyle.kind`, `tst_KanteWidget.qml` that the Kante-styled parts load and survive switching the style. `tst_KanteAdoption.qml` checks that the pages use the Kante elements (curve editor, line chart, chips, band editor, command boxes) in the Kante styles and the platform ones in System, and that edits reach the config. `tst_SensorSeries.qml` covers the chart data shaping.
+
+`tst_Popup.qml` loads the whole popup with `ServiceConfig.qml` against the mock.
 
 `main.qml` is not unit tested. Instantiating a `PlasmoidItem` outside a Plasma containment fails with `Could not create attached properties object 'PlasmaQuick::PlasmoidAttached'`. The smoke test covers it.
 

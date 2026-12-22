@@ -1,0 +1,128 @@
+import QtQuick
+import QtTest
+
+import "../../package/contents/ui" as UI
+import "../../package/contents/ui/js/Api.js" as Api
+import "MockBus.js" as MockBus
+
+// The whole popup against the mock backend, with main.qml's settings store.
+// `root` and `plasmoid` stand in for what main.qml provides.
+Item {
+    id: root
+    width: 460
+    height: 700
+
+    property bool mockRunning: false
+    property bool serviceReady: true
+    property bool serviceOnline: true
+    property bool cliPresent: true
+    property bool serviceCurrent: true
+    property bool expanded: true
+    property string serviceVersion: "mock"
+    property var thermalData: ({ temps: { "cpu@4c": 55 }, fans: [{ name: "APU Fan", rpm: 2200 }] })
+    property var powerData: null
+    property real cpuTemp: 55
+    property int fanRpm: 2200
+    property alias configData: serviceConfig.values
+    property alias saveError: serviceConfig.saveError
+
+    UI.ServiceConfig { id: serviceConfig }
+
+    function saveConfig(patch, callback) { serviceConfig.save(patch, callback); }
+    function setPowerProfile(name, callback) {}
+
+    // Plasma injects i18n().
+    function i18n(text) {
+        for (var i = 1; i < arguments.length; i++) {
+            text = text.replace("%" + i, arguments[i]);
+        }
+        return text;
+    }
+
+    QtObject {
+        id: plasmoid
+        property QtObject configuration: QtObject {
+            property string fanCurvePresetsJson: "[]"
+        }
+    }
+
+    Component { id: popupComponent; UI.FullRepresentation { width: 460; height: 700 } }
+
+    TestCase {
+        name: "Popup"
+        when: windowShown
+        property var popup: null
+
+        function initTestCase() {
+            var answered = false;
+            MockBus.call("Requests", function(ok) { root.mockRunning = ok; answered = true; });
+            tryVerify(function() { return answered; }, 3000);
+        }
+
+        function init() {
+            if (!root.mockRunning) skip("mock backend not running; run via tests/run_unit_tests.sh");
+            var done = false;
+            MockBus.call("Reset", function() { done = true; });
+            tryVerify(function() { return done; }, 2000);
+
+            root.saveError = "";
+            serviceConfig.json = "";
+            popup = createTemporaryObject(popupComponent, root);
+            serviceConfig.load();
+            tryVerify(function() { return fanPage().configLoaded; }, 2000);
+        }
+
+        // The page with the fan settings, among the popup's items.
+        function fanPage() {
+            return findItem(popup, function(item) { return item.manualDutyPct !== undefined; });
+        }
+
+        function findItem(item, matches) {
+            if (matches(item)) return item;
+            for (var i = 0; i < item.children.length; i++) {
+                var found = findItem(item.children[i], matches);
+                if (found) return found;
+            }
+            return null;
+        }
+
+        function rejectSaves(message) {
+            var done = false;
+            MockBus.rejectSaves(message, function() { done = true; });
+            tryVerify(function() { return done; }, 2000);
+        }
+
+        function test_refusedChange_showsHintAndRealValue() {
+            var hint = findChild(popup, "saveErrorHint");
+            compare(hint.visible, false);
+
+            rejectSaves("not authorized");
+            fanPage().fanMode = "manual";
+            fanPage().applyMode();
+
+            tryCompare(hint, "visible", true, 2000, "a refused change must be reported");
+            verify(hint.text.indexOf("not authorized") >= 0, hint.text);
+            tryCompare(fanPage(), "fanMode", "disabled", 2000, "the page shows what the service has");
+        }
+
+        function test_savedChange_clearsTheHint() {
+            root.saveError = "not authorized";
+            fanPage().fanMode = "manual";
+            fanPage().applyMode();
+            tryCompare(root, "saveError", "", 2000);
+            compare(fanPage().fanMode, "manual");
+        }
+
+        function test_dismissedHint_comesBackForTheNextRefusal() {
+            var hint = findChild(popup, "saveErrorHint");
+            rejectSaves("not authorized");
+            fanPage().applyMode();
+            tryCompare(hint, "visible", true, 2000);
+            hint.actions[0].trigger();
+            compare(hint.visible, false);
+
+            fanPage().applyMode();
+            tryCompare(hint, "visible", true, 2000);
+        }
+    }
+}

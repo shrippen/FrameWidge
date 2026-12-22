@@ -24,7 +24,7 @@ running as root does the work on the hardware; the widget only talks to that ser
 | `service/src/main.rs`, `service/data/` | Start and wiring of the service; its systemd unit, D-Bus policy and polkit action. |
 | `package/contents/ui/js/Api.js` | The widget's only way to the service. |
 | `package/contents/ui/js/` (other files) | Pure logic without QML: colour bands, curve coordinates, shaping the history for the chart. |
-| `package/contents/ui/*.qml` | The widget: the panel item, the popup with its pages (fan, sensors, battery, power), the settings pages, the curve editor. |
+| `package/contents/ui/*.qml` | The widget: the panel item, the popup with its pages (fan, sensors, battery, power), the settings pages, the curve editor; `ServiceConfig.qml` holds the service's settings for the pages and why a change failed. |
 | `package/contents/ui/Kante/`, `KantePlasma/` | Synced copies of the design system. Never edited here. |
 | `package/contents/config/`, `package/metadata.json` | The widget's own settings and its description for Plasma. |
 | `tests/`, `service/tests/` | QML unit tests against a stand-in service, smoke tests; tests of the service. |

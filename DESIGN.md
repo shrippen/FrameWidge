@@ -69,6 +69,8 @@ The widget handles three states:
 | **cli_missing** | Health returns `cli_present: false` | Warning about missing `framework_tool` |
 | **ok** | Health returns successfully with CLI present | Full tabbed interface |
 
+A change the service refuses (polkit, an invalid value) shows as a message above the page with the reason, and the page reads the real values again.
+
 ---
 
 ## UI Layout
