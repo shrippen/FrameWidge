@@ -46,6 +46,7 @@ running as root does the work on the hardware; the widget only talks to that ser
                                    │        ▼              ▼      │       ▼
                                    │   config (settings, presets) │   fan, battery
                                    │   telemetry (history)        │   (the rules)
+                                   │   battery (full charge: on)  │
                                    │ reads                  reads │       │ write fan
                                    ▼                              ▼       ▼ duty, charge
                   drivers: sysfs (kernel), tool + parse (framework_tool),
@@ -63,17 +64,20 @@ running as root does the work on the hardware; the widget only talks to that ser
   service's numbers.
 - In the service only the drivers know `framework_tool`, its output and sysfs paths.
   The rules read the names and readings of `sensors.rs` and write through the functions
-  of the `tool` driver.
+  of the `tool` driver. `battery.rs` also takes the battery's state and the time since
+  boot from `sysfs`: a full charge ends by them.
 - The service has two ways in: `dbus.rs` when the widget asks, `control.rs` on its
-  timer. Neither calls the other; they meet in the settings and the history.
+  timer. Neither calls the other; they meet in the settings, the history
+  and the full charge (`battery.rs`), which one starts and the other ends.
 - `dbus.rs` decides nothing. It reads and changes settings through `config`, takes the
-  history from `telemetry`, and for an answer reads a driver directly (temperatures,
+  history from `telemetry`, starts and cancels a full charge, and for an answer reads a driver directly (temperatures,
   battery, versions, profile, host). Of the drivers it writes only the power profile.
 - `control.rs` reads the settings and the power source each tick, the temperatures
   only when a due step needs them; it hands the readings to the rules and the history,
   and switches the preset in the settings when the power source changes.
 - Fans and charging are written by the rules alone. One exception: when the service
-  stops, `main.rs` hands the fans back to the embedded controller.
+  stops, `main.rs` hands the fans back to the embedded controller and has `battery.rs` write
+  the limit once more.
 - Logic of the widget that needs no QML lives in `js/` and has tests; a page holds
   layout and wiring.
 - A thing shown in both styles (system, Kante) has its texts, commands and rules once;

@@ -19,6 +19,9 @@ const REAPPLY: Duration = Duration::from_secs(10 * 60);
 /// takes it (unsupported laptop) would fill the journal otherwise.
 const RETRY: Duration = Duration::from_secs(20);
 const RETRIES: u32 = 3;
+/// A write that failed after this long hung. It held up the control loop, so
+/// the fans, and is not tried again soon.
+const HUNG: Duration = Duration::from_secs(5);
 
 /// Charge rate in C, in the 0.05 steps of the widget's slider.
 const RATE_STEP: f32 = 0.05;
@@ -184,6 +187,14 @@ fn over(
     (awake >= FULL_CHARGE_MAX).then_some("took too long")
 }
 
+/// Failures in a row after one more, which took `took`.
+fn failed(before: u32, took: Duration) -> u32 {
+    if took >= HUNG {
+        return RETRIES + 1;
+    }
+    before.saturating_add(1)
+}
+
 /// Last value written and when.
 struct Applied<T> {
     value: Option<T>,
@@ -217,11 +228,12 @@ impl<T: PartialEq + Clone + std::fmt::Debug> Applied<T> {
         }
 
         let before = if same { self.failures } else { 0 };
+        let start = Instant::now();
         self.failures = match write(&wanted) {
             Ok(()) => 0,
             Err(e) => {
                 eprintln!("<4>battery: {wanted:?}: {e}");
-                before.saturating_add(1)
+                failed(before, start.elapsed())
             }
         };
         self.value = Some(wanted);
@@ -328,6 +340,9 @@ mod tests {
             a.at = None;
             a.keep(Some(80), fail);
         }
+        // A hanging tool would stop the fan control again and again.
+        a.failures = failed(0, HUNG);
+        assert_eq!(a.wait(), REAPPLY);
         assert_eq!(waits, [RETRY, RETRY, RETRY, REAPPLY, REAPPLY]);
     }
 }

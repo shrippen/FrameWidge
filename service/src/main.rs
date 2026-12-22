@@ -34,9 +34,9 @@ use std::time::{Duration, Instant};
 
 const DEFAULT_STATE_DIR: &str = "/var/lib/framewidged";
 
-/// No new try after this long: systemd ends ExecStopPost after 90 s, and two
-/// calls that hang take 30 s each.
-const RESTORE_RETRY: Duration = Duration::from_secs(15);
+/// No new try after this long, for the fans and for the limit. Short, because
+/// systemd ends ExecStopPost after 90 s and a call that hangs takes 30 s.
+const RESTORE_RETRY: Duration = Duration::from_secs(5);
 const RESTORE_PAUSE: Duration = Duration::from_secs(1);
 
 const USAGE: &str = "usage: framewidged [--session] [--state-dir DIR] [--framework-tool PATH]
@@ -213,10 +213,14 @@ fn main() -> ExitCode {
 /// lifted by a full charge. The fans come first; one failing does not keep
 /// the other from being tried.
 fn restore(tool: &tool::Tool, store: &Store) -> ExitCode {
-    let start = Instant::now();
-    let fan = insist(start, || tool.auto_fan());
+    if !tool.present() {
+        eprintln!("<3>framework_tool not found");
+        return ExitCode::FAILURE;
+    }
+
+    let fan = insist(|| tool.auto_fan());
     let limit = match store.saved() {
-        Some(cfg) => insist(start, || battery::restore_limit(tool, &cfg.battery)),
+        Some(cfg) => insist(|| battery::restore_limit(tool, &cfg.battery)),
         None => Ok(()),
     };
 
@@ -230,7 +234,8 @@ fn restore(tool: &tool::Tool, store: &Store) -> ExitCode {
 
 /// Repeats `write` until it succeeds: the EC may be busy, and after
 /// ExecStopPost nobody tries again.
-fn insist(start: Instant, write: impl Fn() -> Result<(), String>) -> Result<(), String> {
+fn insist(write: impl Fn() -> Result<(), String>) -> Result<(), String> {
+    let start = Instant::now();
     loop {
         let result = write();
         if result.is_ok() || start.elapsed() >= RESTORE_RETRY {

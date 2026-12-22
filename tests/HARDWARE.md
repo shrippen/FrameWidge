@@ -2,7 +2,7 @@
 
 Die Tests laufen gegen Attrappen. Was nur ein echtes Framework zeigt, prüfst du vor dem Release von Hand. Dauer: etwa 20 Minuten, dazu einmal voll laden.
 
-Vorbereiten: Dienst und Widget aus dem Branch einrichten (README, „Update“). Den Stand des Laptops zeigt `sudo framework_tool --charge-limit`, die Meldungen des Dienstes `journalctl -u framewidged -f`.
+Vorbereiten: Dienst und Widget aus dem Branch einrichten (README, „Update“). Den Stand des Laptops zeigt `sudo framework_tool --charge-limit` (von `install.sh` eingerichtet: `sudo /usr/local/lib/framewidge/framework_tool …`), die Meldungen des Dienstes `journalctl -u framewidged -f`.
 
 ## Lüfter gehen immer an die Firmware zurück
 
@@ -31,4 +31,4 @@ Vorbereiten: Dienst und Widget aus dem Branch einrichten (README, „Update“).
 
 ## install.sh
 
-- [ ] Nach dem Release auf einem Rechner ohne `framework_tool`: Das Skript nennt die Prüfsummen und läuft durch. Version 0.6.6 von `framework_tool` erkennt das Modell.
+- [ ] Nach dem Release auf einem Rechner ohne `framework_tool`: Das Skript läuft ohne Warnung zu Prüfsummen durch. Version 0.6.6 von `framework_tool` erkennt das Modell.
