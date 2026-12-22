@@ -64,4 +64,17 @@ TestCase {
         compare(kante[1].y, 40);
         compare(CurveMath.fromKantePoints(kante), points);
     }
+
+    // Same numbers as fan.rs, interpolates_between_implied_anchors: the
+    // service frames every curve with 0 °C -> 0 % and 100 °C -> 100 %.
+    function test_dutyAt_matchesTheService() {
+        var points = [[40, 20], [60, 40], [75, 80]];
+        compare(CurveMath.dutyAt(0, points), 0);
+        compare(CurveMath.dutyAt(20, points), 10);
+        compare(CurveMath.dutyAt(50, points), 30);
+        compare(CurveMath.dutyAt(87, points), 90);
+        compare(CurveMath.dutyAt(100, points), 100);
+        compare(CurveMath.dutyAt(120, points), 100);
+        compare(CurveMath.dutyAt(50, []), 50);
+    }
 }
