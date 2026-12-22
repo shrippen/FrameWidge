@@ -124,7 +124,7 @@ Interactive Canvas element with:
 - Grid: 0–100 °C x-axis, 0–100% duty y-axis, 20-unit gridlines
 - Click to add point, drag to move, double-click to remove (minimum 2 points)
 - Points sorted by temperature after every interaction
-- Line segments between points (no spline interpolation in the editor — the backend handles interpolation)
+- Line segments between points, and to the service's end points 0 °C / 0 % and 100 °C / 100 % (System style; no spline interpolation in the editor — the backend handles interpolation)
 
 ### Calibration
 
