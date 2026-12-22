@@ -8,7 +8,7 @@
 - Clearing the charge threshold of the charge rate limit works; the service kept the old value.
 - When the service refuses a change (no permission, an invalid value), the popup says so and shows the values that are really in effect. Until now the control stayed on a value that was never set.
 - The curve editor (System style) draws the curve to 0 % at 0 °C and 100 % at 100 °C, as the service runs it. Past the last point the marker showed too little: 80 % where the fan ran at 90 %.
-- A sensor has the same color on the Sensors and the Fan tab.
+- A sensor has the same color on the Sensors and the Fan tab (System style).
 
 ### Deutsch
 
@@ -16,7 +16,7 @@
 - Die Ladeschwelle der Laderate lässt sich löschen; der Dienst behielt den alten Wert.
 - Lehnt der Dienst eine Änderung ab (keine Berechtigung, ungültiger Wert), sagt das Popup es und zeigt wieder die Werte, die wirklich gelten. Bisher blieb der Regler auf einem Wert stehen, der nie gesetzt wurde.
 - Der Kurveneditor (Stil System) zeichnet die Kurve bis 0 % bei 0 °C und 100 % bei 100 °C, so wie der Dienst sie fährt. Hinter dem letzten Punkt zeigte die Markierung zu wenig: 80 %, wo der Lüfter mit 90 % lief.
-- Ein Sensor hat auf den Seiten Sensoren und Lüfter dieselbe Farbe.
+- Ein Sensor hat auf den Seiten Sensoren und Lüfter dieselbe Farbe (Stil System).
 
 ## [1.4.1] — 2026-11-09
 
