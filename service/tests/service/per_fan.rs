@@ -71,3 +71,17 @@ fn a_missing_curve_leaves_the_fans_to_the_ec() {
         .unwrap();
     assert_eq!(since(&s, before), ["--autofanctrl"]);
 }
+
+#[test]
+fn own_curves_go_on_when_a_fan_stops_reporting() {
+    // A speed that cannot be read hides the fans after it; the
+    // temperatures are still there, so both fans must follow them.
+    let s = two_fans("perfan-lost");
+    s.set_config(json!({ "fan": { "overrides": [{ "index": 1,
+        "curve": { "points": [[40, 10], [80, 30]], "poll_ms": 200 } }] } }))
+        .unwrap();
+    s.wait_until(|| s.called("--fansetduty 1 26"));
+    fs::remove_file(s.dir.join("sys/class/hwmon/hwmon11/fan1_input")).unwrap();
+    s.sys("class/hwmon/hwmon11/temp2_input", "95000");
+    s.wait_until(|| s.called("--fansetduty 0 90") && s.called("--fansetduty 1 83"));
+}

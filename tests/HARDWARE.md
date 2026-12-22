@@ -20,7 +20,6 @@ Netzteil angeschlossen, Laptop im Leerlauf. Vorher auf der Seite Lüfter fest 45
 - [ ] Starten, dann neben das Popup klicken: ebenso.
 - [ ] Starten, dann `kquitapp6 plasmashell` (danach `kstart plasmashell`): Nach etwa 6 Sekunden wieder 45 %.
 - [ ] Starten, dann `sudo systemctl kill -s KILL framewidged`: Der Laptop regelt selbst, nach etwa 5 Sekunden gelten wieder 45 %. Das Widget meldet den Abbruch.
-- [ ] Auf „Automatisch“ stellen, noch einmal starten und bis zum Ende laufen lassen: Danach regelt der Laptop selbst.
 
 ## Einstellungen je Lüfter (Framework 16)
 

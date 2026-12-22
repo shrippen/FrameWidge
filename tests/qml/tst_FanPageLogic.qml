@@ -403,6 +403,32 @@ Item {
             compare(lastPatch().fan.overrides[0].curve.points, [[20, 20]]);
         }
 
+        function test_curveEditorShowsTheChosenFanAfterAnEdit() {
+            twoFans([{ index: 1, curve: { points: [[20, 20], [70, 70]], hysteresis_c: 2, rate_limit_pct_per_step: 50, poll_ms: 2000 } }], "curve");
+            var editor = findChild(fanPage, "curveEditor");
+            editor.points = [[30, 11], [80, 90]]; // as the editor does on every edit
+            fanPage.showFan(1);
+            compare(editor.points, [[20, 20], [70, 70]]);
+        }
+
+        function test_presetKeepsAWaitingChangeOfOneFan() {
+            var own = { points: [[20, 20]], hysteresis_c: 3, rate_limit_pct_per_step: 50, poll_ms: 2000 };
+            twoFans([{ index: 1, curve: own }], "curve");
+            fanPage.showFan(1);
+            fanPage.presets = [{ name: "Quiet", curve: { points: [[50, 30]] } }];
+            fanPage.curvePoints = [[20, 90]];
+            fanPage.scheduleApply();
+            fanPage.applyPreset(0);
+            compare(lastPatch().fan.overrides[0].curve.points, [[20, 90]]);
+        }
+
+        function test_pollIntervalIsForAllFans() {
+            twoFans([{ index: 1, curve: { points: [[20, 20]], hysteresis_c: 3, rate_limit_pct_per_step: 50, poll_ms: 200 } }], "curve");
+            verify(findChild(fanPage, "pollField").visible);
+            fanPage.showFan(1);
+            verify(!findChild(fanPage, "pollField").visible, "the service steps all fans at one interval");
+        }
+
         // --- Measured speeds ---
 
         function test_measuredSpeedBesideTheDuty() {
@@ -412,7 +438,7 @@ Item {
             fanPage.calibration = { fans: [{ index: 0, points: [[0, 0], [100, 5000]] }, { index: 1, points: [[0, 0], [100, 4000]] }] };
             compare(label.text, "40% ≈ 2000 RPM");
             fanPage.showFan(1);
-            compare(fanPage.calibration, null, "as the settings say");
+            compare(label.text, "40% ≈ 1600 RPM");
         }
 
         function test_measuringNeedsTheNewService() {

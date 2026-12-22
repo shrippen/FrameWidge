@@ -255,6 +255,16 @@ ColumnLayout {
         fanMode = fan.mode;
         overrides = fan.overrides || [];
         calibration = fan.calibration || null;
+        showSettings(fan);
+        presets = fan.presets || [];
+        if (!configLoaded) migrateLocalPresets(presets);
+        configLoaded = true;
+        applyGuard = false;
+    }
+
+    // Puts the settings of the active fan on the page: its own, else those for all in `fan`.
+    // Reads `overrides`, not `fan`: a change just sent is not in there yet.
+    function showSettings(fan) {
         var own = PerFan.own(overrides, activeFan);
         var manual = own.manual || fan.manual;
         if (manual) manualDutyPct = manual.duty_pct;
@@ -268,10 +278,6 @@ ColumnLayout {
             pollMs = c.poll_ms;
             selectedSensors = c.sensors || [];
         }
-        presets = fan.presets || [];
-        if (!configLoaded) migrateLocalPresets(presets);
-        configLoaded = true;
-        applyGuard = false;
     }
 
     // The settings on the page for the current mode, null for Auto.
@@ -288,7 +294,7 @@ ColumnLayout {
             applyMode();
         }
         activeFan = fan;
-        seedFromConfig(root.configData);
+        if (root.configData && root.configData.fan) showSettings(root.configData.fan);
     }
 
     // On: the fan starts with what it runs on now. Off: it follows all fans again.
@@ -499,12 +505,19 @@ ColumnLayout {
             }
         }
 
-        // System style: the Canvas editor.
+        // System style: the Canvas editor. It assigns `points` itself on an edit, which ends a
+        // plain binding; this one goes on, or the editor kept the curve of another fan.
+        Binding {
+            target: curveEditor
+            property: "points"
+            value: fanPage.curvePoints
+        }
         CurveEditor {
+            id: curveEditor
+            objectName: "curveEditor"
             visible: !KanteStyle.active
             Layout.fillWidth: true
             Layout.preferredHeight: Kirigami.Units.gridUnit * 12
-            points: fanPage.curvePoints
             liveMarkers: fanPage.curveLiveMarkers
             onPointsChanged: {
                 // A var array assignment always re-emits pointsChanged, so
@@ -574,8 +587,14 @@ ColumnLayout {
                 }
             }
 
-            PlasmaComponents.Label { text: i18n("Poll (ms):") }
+            // One interval for all fans, so not among a fan's own settings.
+            PlasmaComponents.Label {
+                visible: activeFan === PerFan.ALL
+                text: i18n("Poll (ms):")
+            }
             QQC2.SpinBox {
+                objectName: "pollField"
+                visible: activeFan === PerFan.ALL
                 KanteFieldSkin { control: parent }
                 from: 100
                 to: 10000

@@ -147,7 +147,7 @@ The Fan tab shows the measured speed beside a manual duty.
 
 ### Settings per fan
 
-With several fans (Framework 16) the Fan tab has a choice "All / fan 1 / fan 2". A fan follows the settings for all fans until "Own settings for this fan" gives it a manual duty or a curve of its own (`fan.overrides`: `{ index, manual, curve }`), each for its mode. A preset is for all fans. When a setting goes away the service hands the fans to the EC before it sets the others, so that none stays at its last duty.
+With several fans (Framework 16) the Fan tab has a choice "All / fan 1 / fan 2". A fan follows the settings for all fans until "Own settings for this fan" gives it a manual duty or a curve of its own (`fan.overrides`: `{ index, manual, curve }`), each for its mode. The poll interval and presets are for all fans. When a setting goes away the service hands the fans to the EC before it sets the others, so that none stays at its last duty.
 
 ---
 

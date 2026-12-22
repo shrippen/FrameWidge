@@ -169,7 +169,9 @@ impl Fans {
             return;
         }
 
-        for i in 0..thermal.fans.len() as u32 {
+        // The known count: a fan that fails to read hides the ones after it.
+        let fans = self.fan_count.unwrap_or(0).max(thermal.fans.len());
+        for i in 0..fans as u32 {
             let own = fan
                 .overrides
                 .iter()
