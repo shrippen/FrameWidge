@@ -90,6 +90,24 @@ TestCase {
         compare(done, false);
     }
 
+    function test_fullCharge_startsAndEnds_data() {
+        return [{ tag: "start", call: Api.startFullCharge, running: true },
+                { tag: "cancel", call: Api.cancelFullCharge, running: false }];
+    }
+
+    function test_fullCharge_startsAndEnds(row) {
+        requireMock();
+        var done = null;
+        row.call(function(ok) { done = ok; });
+        tryVerify(function() { return done !== null; }, 2000);
+        verify(done);
+
+        var power = null;
+        Api.get("Power", function(ok, data) { power = data; });
+        tryVerify(function() { return power !== null; }, 2000);
+        compare(power.battery.full_charge, row.running);
+    }
+
     function test_callText_returnsPlainText() {
         requireMock();
         var text = null;

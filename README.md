@@ -11,7 +11,7 @@ KDE Plasma 6 tray widget for [Framework Laptops](https://frame.work): fan contro
 - **Fan control:** auto, manual duty, drag-and-drop curve editor, hysteresis, rate limiting, per-fan overrides (Framework 16), calibration wizard, curve presets that switch by Plasma Activity or when you plug in or unplug
 - **Sensors:** live temperature graphs, sensor selection, configurable time window
 - **Power:** the system power profile (power-profiles-daemon or tuned-ppd, the same switch as Plasma's battery applet)
-- **Battery:** charge/discharge wattage, health, cycles, charge limit (25–100%), rate limit with SoC threshold
+- **Battery:** charge/discharge wattage, health, cycles, charge limit (25–100%) with "Charge full once", rate limit with SoC threshold
 - **Tray:** temperature/RPM/SoC overlay, tooltip with live stats
 - **Offline detection:** setup guide when the backend is missing or stopped
 

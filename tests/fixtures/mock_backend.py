@@ -12,7 +12,7 @@ A second, test-only interface io.github.shrippen.FrameWidge.Mock has:
   Reset()    -> clears the request log and resets the config to its initial defaults.
   SetApi(i)  -> Health() reports this api level, as an older service would (demo screenshot of
                the update hint), until Reset().
-  RejectSaves(s) -> SetConfig and SetPowerProfile fail with this message, as without polkit's
+  RejectSaves(s) -> every change (WRITES) fails with this message, as without polkit's
                consent, until Reset().
   AddFutureSample() -> ThermalHistory starts with a sample an hour ahead, as after the clock
                was set back (dual boot, RTC in local time), until Reset().
@@ -42,6 +42,8 @@ INTROSPECTION = f"""
     <method name="ThermalHistorySince"><arg name="since_ms" type="x" direction="in"/><arg type="s" direction="out"/></method>
     <method name="Power"><arg type="s" direction="out"/></method>
     <method name="SetPowerProfile"><arg name="profile" type="s" direction="in"/></method>
+    <method name="StartFullCharge"/>
+    <method name="CancelFullCharge"/>
     <method name="Versions"><arg type="s" direction="out"/></method>
     <method name="System"><arg type="s" direction="out"/></method>
     <method name="Config"><arg type="s" direction="out"/></method>
@@ -77,7 +79,7 @@ POWER = {
         "percentage": 78, "ac_present": True, "charging": True,
         "present_rate_ma": 1500, "present_voltage_mv": 12000,
         "design_capacity_mah": 4000, "last_full_charge_capacity_mah": 3600,
-        "cycle_count": 42, "charge_limit_max_pct": 100
+        "cycle_count": 42, "charge_limit_max_pct": 100, "full_charge": False
     },
     "profile": {"active": "balanced", "available": ["power-saver", "balanced", "performance"]}
 }
@@ -147,6 +149,10 @@ def set_power_profile(profile):
     STATE.power["profile"]["active"] = profile
 
 
+def set_full_charge(running):
+    STATE.power["battery"]["full_charge"] = running
+
+
 # member -> function(*string args) -> reply string, or None for no reply value.
 # demo/backend.py replaces entries.
 HANDLERS = {
@@ -158,6 +164,8 @@ HANDLERS = {
         [s for s in json.loads(HANDLERS["ThermalHistory"]()) if s["ts_ms"] > since_ms]),
     "Power": lambda: json.dumps(STATE.power),
     "SetPowerProfile": set_power_profile,
+    "StartFullCharge": lambda: set_full_charge(True),
+    "CancelFullCharge": lambda: set_full_charge(False),
     "Versions": lambda: json.dumps(VERSIONS),
     "System": lambda: json.dumps(SYSTEM),
     "Config": lambda: json.dumps(STATE.config),
@@ -175,7 +183,7 @@ MOCK_HANDLERS = {
 }
 
 
-WRITES = ("SetConfig", "SetPowerProfile")
+WRITES = ("SetConfig", "SetPowerProfile", "StartFullCharge", "CancelFullCharge")
 
 
 def on_call(_conn, _sender, _path, interface, member, params, invocation):

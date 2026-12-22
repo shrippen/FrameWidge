@@ -80,6 +80,8 @@ impl Service {
             obj.extend(limit);
         }
 
+        battery["full_charge"] = json!(self.app.full_charge.running());
+
         let profile = profiles::read(conn).await;
         Ok(json!({ "battery": battery, "profile": profile }).to_string())
     }
@@ -94,6 +96,32 @@ impl Service {
         profiles::set(conn, &profile)
             .await
             .map_err(Error::InvalidArgs)
+    }
+
+    /// Lifts the charge limit until the battery is full, once (battery.rs).
+    async fn start_full_charge(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &Connection,
+    ) -> Result<()> {
+        self.authorize(conn, &header).await?;
+        if !self.app.tool.present() {
+            return Err(Error::Failed("framework_tool not found".into()));
+        }
+        let app = Arc::clone(&self.app);
+        blocking::unblock(move || app.full_charge.start(&app.config().battery, &app.battery()))
+            .await
+            .map_err(Error::Failed)
+    }
+
+    async fn cancel_full_charge(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &Connection,
+    ) -> Result<()> {
+        self.authorize(conn, &header).await?;
+        self.app.full_charge.cancel();
+        Ok(())
     }
 
     async fn versions(&self) -> Result<String> {

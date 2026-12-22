@@ -5,6 +5,7 @@
 ### English
 
 #### New
+- "Charge full once" on the Battery tab charges to 100 % this time, for example before a trip. Then your charge limit applies again, also after unplugging, a restart or a crash. Needs the new service.
 - A notification when the CPU stays above a temperature you set for longer than you set (settings, "Heat warning", off by default). It comes once until the CPU has cooled down again.
 - The popup tells you when a newer FrameWidge is out, with a link to what is new. It asks at most once a day and sends nothing about you; switch it off in the settings. The KDE Store package leaves it to Discover.
 
@@ -26,6 +27,7 @@
 ### Deutsch
 
 #### Neu
+- „Einmal voll laden“ auf der Akkuseite lädt dieses eine Mal bis 100 %, etwa vor einer Reise. Danach gilt wieder deine Ladegrenze, auch nach dem Abziehen, einem Neustart oder einem Absturz. Braucht den neuen Dienst.
 - Eine Benachrichtigung, wenn die CPU länger als eingestellt heißer als eingestellt ist (Einstellungen, „Hitzewarnung“, voreingestellt aus). Sie kommt einmal, bis die CPU wieder abgekühlt ist.
 - Das Popup sagt, wenn es ein neueres FrameWidge gibt, mit Link zu den Neuerungen. Es fragt höchstens einmal am Tag und sendet nichts über dich; abschaltbar in den Einstellungen. Beim Paket aus dem KDE Store meldet das Discover.
 

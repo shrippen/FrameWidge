@@ -14,6 +14,9 @@ ColumnLayout {
 
     property var battery: root.powerData ? root.powerData.battery : null
 
+    // "Charge full once" is running; undefined: the service cannot do it (before 1.5).
+    readonly property var fullCharge: battery ? battery.full_charge : undefined
+
     // Settings as the service sends them; null there: no limit set, shown as the maximum.
     property bool clEnabled: false
     property int clValue: 100
@@ -199,6 +202,33 @@ ColumnLayout {
         PlasmaComponents.Label {
             text: clValue + "%"
             Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
+        }
+    }
+
+    // Once to 100 %, e.g. before a trip; the service puts the limit back by itself.
+    RowLayout {
+        objectName: "fullChargeRow"
+        Layout.fillWidth: true
+        Layout.leftMargin: Kirigami.Units.largeSpacing
+        Layout.rightMargin: Kirigami.Units.largeSpacing
+        spacing: Kirigami.Units.smallSpacing
+        visible: batteryPage.fullCharge !== undefined && clEnabled && clValue < 100
+
+        KantePlasmaButton {
+            objectName: "fullChargeButton"
+            text: batteryPage.fullCharge ? i18n("Cancel") : i18n("Charge full once")
+            enabled: !!battery && (!!battery.full_charge || (!!battery.ac_present && !(battery.percentage >= 100)))
+            onClicked: batteryPage.fullCharge ? root.cancelFullCharge() : root.startFullCharge()
+        }
+
+        PlasmaComponents.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: {
+                if (batteryPage.fullCharge) return i18n("Charging to 100%, then back to %1%. Unplugging ends it.", clValue);
+                if (!battery || !battery.ac_present) return i18n("Connect the charger first.");
+                return battery.percentage >= 100 ? i18n("The battery is full.") : i18n("Then back to %1%.", clValue);
+            }
         }
     }
 

@@ -175,6 +175,15 @@ PlasmoidItem {
         });
     }
 
+    function startFullCharge() { Api.startFullCharge(powerChanged); }
+    function cancelFullCharge() { Api.cancelFullCharge(powerChanged); }
+
+    // Reports a refused call and shows the state the service is in now.
+    function powerChanged(ok, data, error) {
+        serviceConfig.report(ok, error);
+        if (ok) pollData();
+    }
+
     Component.onCompleted: {
         pollHealth();
     }

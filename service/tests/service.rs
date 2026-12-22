@@ -111,20 +111,7 @@ impl Service {
         }
 
         let (bus, address) = private_bus();
-        let service = Command::new(env!("CARGO_BIN_EXE_framewidged"))
-            .arg("--session")
-            .arg("--state-dir")
-            .arg(dir.join("state"))
-            .arg("--framework-tool")
-            .arg(&tool)
-            .arg("--legacy-config")
-            .arg(&legacy)
-            .arg("--sysfs")
-            .arg(dir.join("sys"))
-            .env("DBUS_SESSION_BUS_ADDRESS", &address)
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap();
+        let service = spawn_service(&dir, &tool, &address);
         let conn = connect(&address);
 
         let s = Service {
@@ -136,6 +123,27 @@ impl Service {
         };
         s.wait_until(|| s.call("Health", &()).is_ok());
         s
+    }
+
+    /// Kills the service without a chance to clean up.
+    fn crash(&mut self) {
+        self.service.kill().unwrap();
+        self.service.wait().unwrap();
+    }
+
+    fn restart(&mut self) {
+        self.service = spawn_service(&self.dir, &self.dir.join("framework_tool"), &self.address);
+        self.wait_until(|| self.call("Health", &()).is_ok());
+    }
+
+    /// The charge limit last written to the EC, "" if none was.
+    fn last_limit(&self) -> String {
+        self.calls()
+            .iter()
+            .rev()
+            .find_map(|c| c.strip_prefix("--charge-limit "))
+            .unwrap_or_default()
+            .to_string()
     }
 
     fn call<B>(&self, method: &str, body: &B) -> Result<String, String>
@@ -197,6 +205,23 @@ impl Service {
             thread::sleep(Duration::from_millis(50));
         }
     }
+}
+
+fn spawn_service(dir: &Path, tool: &Path, address: &str) -> Child {
+    Command::new(env!("CARGO_BIN_EXE_framewidged"))
+        .arg("--session")
+        .arg("--state-dir")
+        .arg(dir.join("state"))
+        .arg("--framework-tool")
+        .arg(tool)
+        .arg("--legacy-config")
+        .arg(dir.join("legacy.json"))
+        .arg("--sysfs")
+        .arg(dir.join("sys"))
+        .env("DBUS_SESSION_BUS_ADDRESS", address)
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap()
 }
 
 /// A dbus-daemon of its own; returns it and its address.
@@ -632,4 +657,109 @@ fn history_since_sends_only_new_samples() {
     let since = since.as_array().unwrap();
     assert!(!since.is_empty());
     assert!(since.iter().all(|x| x["ts_ms"].as_i64().unwrap() > first));
+}
+
+/// A limit of 80 %, the battery at 77 % on the charger, charging to full.
+fn charging_to_full(name: &str) -> Service {
+    let s = Service::start(Setup {
+        name,
+        ..Setup::default()
+    });
+    s.set_config(
+        json!({ "battery": { "charge_limit_max_pct": { "enabled": true, "value": 80 } } }),
+    )
+    .unwrap();
+    s.wait_until(|| s.last_limit() == "80");
+    s.call("StartFullCharge", &()).unwrap();
+    s.wait_until(|| s.last_limit() == "100");
+    assert_eq!(s.get("Power")["battery"]["full_charge"], true);
+    s
+}
+
+#[test]
+fn full_charge_ends_at_100_percent() {
+    let s = charging_to_full("full-done");
+    s.sys("class/power_supply/BAT1/capacity", "99");
+    thread::sleep(Duration::from_millis(1500));
+    assert_eq!(s.last_limit(), "100", "not full yet");
+
+    s.sys("class/power_supply/BAT1/capacity", "100");
+    s.wait_until(|| s.last_limit() == "80");
+    assert_eq!(s.get("Power")["battery"]["full_charge"], false);
+
+    // Below full again: no second full charge.
+    s.sys("class/power_supply/BAT1/capacity", "95");
+    thread::sleep(Duration::from_millis(1500));
+    assert_eq!(s.last_limit(), "80");
+}
+
+#[test]
+fn full_charge_ends_when_unplugged() {
+    let s = charging_to_full("full-unplug");
+    s.sys("class/power_supply/ACAD/online", "0");
+    s.wait_until(|| s.last_limit() == "80");
+    s.sys("class/power_supply/ACAD/online", "1");
+    thread::sleep(Duration::from_millis(1500));
+    assert_eq!(s.last_limit(), "80", "plugging in does not resume it");
+}
+
+#[test]
+fn full_charge_can_be_cancelled() {
+    let s = charging_to_full("full-cancel");
+    s.call("CancelFullCharge", &()).unwrap();
+    s.wait_until(|| s.last_limit() == "80");
+}
+
+#[test]
+fn full_charge_does_not_survive_a_crash() {
+    let mut s = charging_to_full("full-crash");
+    let saved = fs::read_to_string(s.dir.join("state/config.json")).unwrap();
+    let saved: Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(saved["battery"]["charge_limit_max_pct"]["value"], 80);
+
+    s.crash();
+    s.restart();
+    s.wait_until(|| s.last_limit() == "80");
+    assert_eq!(s.get("Power")["battery"]["full_charge"], false);
+}
+
+#[test]
+fn stopped_service_puts_the_limit_back() {
+    // Stopped for good (or crashed too often): ExecStopPost is all that runs.
+    let mut s = charging_to_full("full-stop");
+    s.crash();
+    let status = Command::new(env!("CARGO_BIN_EXE_framewidged"))
+        .arg("--restore-fan")
+        .arg("--framework-tool")
+        .arg(s.dir.join("framework_tool"))
+        .env("STATE_DIRECTORY", s.dir.join("state"))
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert_eq!(s.last_limit(), "80");
+    assert_eq!(
+        s.calls().iter().rev().nth(1).unwrap(),
+        "--autofanctrl",
+        "the fans come first"
+    );
+}
+
+#[test]
+fn full_charge_is_refused_where_it_makes_no_sense() {
+    let s = Service::start(Setup {
+        name: "full-refused",
+        ..Setup::default()
+    });
+    let err = s.call("StartFullCharge", &()).unwrap_err();
+    assert!(err.contains("no charge limit"), "{err}");
+
+    s.set_config(
+        json!({ "battery": { "charge_limit_max_pct": { "enabled": true, "value": 80 } } }),
+    )
+    .unwrap();
+    s.sys("class/power_supply/ACAD/online", "0");
+    let err = s.call("StartFullCharge", &()).unwrap_err();
+    assert!(err.contains("charger"), "{err}");
+    thread::sleep(Duration::from_millis(1500));
+    assert!(!s.called("--charge-limit 100"));
 }

@@ -15,7 +15,7 @@ running as root does the work on the hardware; the widget only talks to that ser
 |---|---|
 | `service/src/dbus.rs` | The service's interface for the widget, on the system bus. The schema is described in `DESIGN.md`. |
 | `service/src/control.rs` | The one control loop: steps fans, charge settings and history, each at its interval. |
-| `service/src/fan.rs`, `battery.rs` | The rules: fan curve with hysteresis, keeping the charge limit. |
+| `service/src/fan.rs`, `battery.rs` | The rules: fan curve with hysteresis, keeping the charge limit and lifting it for one full charge. |
 | `service/src/telemetry.rs` | The recent history for the graph. |
 | `service/src/config.rs` | The settings on disk and their defaults, in the schema the widget reads and writes. |
 | `service/src/sensors.rs` | One set of sensor names and readings, whichever driver produced them. A shared vocabulary, not a layer; the setting types of `config.rs` are shared the same way. |

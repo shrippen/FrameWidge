@@ -35,13 +35,15 @@ const DEFAULT_STATE_DIR: &str = "/var/lib/framewidged";
 
 const USAGE: &str = "usage: framewidged [--session] [--state-dir DIR] [--framework-tool PATH]
                    [--legacy-config FILE] [--sysfs DIR]
-       framewidged --restore-fan   hand the fans back to the EC and exit
+       framewidged --restore-fan   hand the fans back to the EC, write the
+                                   charge limit set and exit
        framewidged --version
 
   --session   serve on the session bus without polkit (tests, development)";
 
 pub struct App {
     pub tool: tool::Tool,
+    pub full_charge: battery::FullCharge,
     sysfs: sysfs::Sysfs,
     history: Mutex<telemetry::History>,
     config: RwLock<Config>,
@@ -142,21 +144,14 @@ fn main() -> ExitCode {
 
     let tool = tool::Tool::locate(args.framework_tool);
 
-    // Run by systemd after the service stopped or crashed (ExecStopPost),
-    // so a fan never stays at a fixed duty without its loop.
+    let store = Store::new(&args.state_dir);
     if args.restore_fan {
-        return match tool.auto_fan() {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                eprintln!("<3>{e}");
-                ExitCode::FAILURE
-            }
-        };
+        return restore(&tool, &store);
     }
 
-    let store = Store::new(&args.state_dir);
     let app = Arc::new(App {
         tool,
+        full_charge: battery::FullCharge::default(),
         sysfs: sysfs::Sysfs::new(&args.sysfs),
         history: Mutex::new(telemetry::History::default()),
         config: RwLock::new(store.load(&args.legacy_config)),
@@ -205,6 +200,25 @@ fn main() -> ExitCode {
     }
     control::run(&app);
     ExitCode::SUCCESS
+}
+
+/// Run by systemd after the service stopped or crashed (ExecStopPost), so a
+/// fan never stays at a fixed duty without its loop, nor the charge limit
+/// lifted by a full charge. The fans come first; one failing does not keep
+/// the other from being tried.
+fn restore(tool: &tool::Tool, store: &Store) -> ExitCode {
+    let fan = tool.auto_fan();
+    let limit = match store.saved() {
+        Some(cfg) => battery::restore_limit(tool, &cfg.battery),
+        None => Ok(()),
+    };
+
+    let mut code = ExitCode::SUCCESS;
+    for e in [fan, limit].into_iter().filter_map(Result::err) {
+        eprintln!("<3>{e}");
+        code = ExitCode::FAILURE;
+    }
+    code
 }
 
 /// `Ok(None)`: answered (--version, --help), nothing to run.

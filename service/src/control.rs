@@ -61,7 +61,8 @@ pub fn run(app: &App) {
         }
 
         if now >= charge_due {
-            charge.step(&app.tool, &cfg.battery);
+            let limit = app.full_charge.watch(&cfg.battery, || app.battery());
+            charge.step(&app.tool, &cfg.battery, limit);
             charge_due = now + CHARGE_EVERY;
         }
 

@@ -40,6 +40,9 @@ Item {
 
     function saveConfig(patch, callback) { serviceConfig.save(patch, callback); }
     function setPowerProfile(name, callback) {}
+    function startFullCharge() { root.fullChargeCalls.push("start"); }
+    function cancelFullCharge() { root.fullChargeCalls.push("cancel"); }
+    property var fullChargeCalls: []
 
     // Plasma injects i18n().
     function i18n(text) {
@@ -204,6 +207,51 @@ Item {
             var page = row.find();
             verify(page.implicitWidth <= popup.fixedWidth, "needs " + page.implicitWidth + ", has " + popup.fixedWidth);
             root.thermalData = before;
+        }
+
+        function showTab(index) {
+            findItem(popup, function(item) { return item.setCurrentIndex !== undefined && item.contentModel !== undefined; }).currentIndex = index;
+        }
+
+        // On the charger at 78 %, limit 80 %; `running`: undefined as from an older service.
+        function showBattery(running) {
+            root.powerData = { battery: { percentage: 78, ac_present: true, full_charge: running } };
+            batteryPage().clEnabled = true;
+            batteryPage().clValue = 80;
+        }
+
+        function test_fullCharge_startsAndCancels() {
+            showTab(3);
+            var button = findChild(popup, "fullChargeButton");
+            root.fullChargeCalls = [];
+
+            showBattery(false);
+            tryCompare(button, "visible", true);
+            compare(button.text, "Charge full once");
+            button.clicked();
+
+            showBattery(true);
+            compare(button.text, "Cancel");
+            button.clicked();
+            compare(root.fullChargeCalls, ["start", "cancel"]);
+            root.powerData = null;
+        }
+
+        function test_fullCharge_onlyWhereItWorks() {
+            showTab(3);
+            var button = findChild(popup, "fullChargeButton");
+
+            showBattery(undefined);
+            compare(button.visible, false, "older service");
+
+            showBattery(false);
+            tryCompare(button, "visible", true);
+            root.powerData = { battery: { percentage: 78, ac_present: false, full_charge: false } };
+            compare(button.enabled, false, "on battery");
+
+            batteryPage().clEnabled = false;
+            compare(button.visible, false, "no limit to lift");
+            root.powerData = null;
         }
 
         function test_newVersion_showsHintUntilDismissed() {

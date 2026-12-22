@@ -308,17 +308,8 @@ impl Store {
 
     /// Own file, else framework-control's (imported), else defaults.
     pub fn load(&self, legacy: &Path) -> Config {
-        if let Ok(text) = fs::read_to_string(&self.path) {
-            return match serde_json::from_str::<Config>(&text) {
-                Ok(mut cfg) => {
-                    cfg.normalize();
-                    cfg
-                }
-                Err(e) => {
-                    eprintln!("<4>{}: {e}; using defaults", self.path.display());
-                    Config::default()
-                }
-            };
+        if let Some(cfg) = self.saved() {
+            return cfg;
         }
 
         let Ok(text) = fs::read_to_string(legacy) else {
@@ -332,6 +323,21 @@ impl Store {
             eprintln!("<4>{e}");
         }
         cfg
+    }
+
+    /// Own file, defaults if it cannot be parsed; `None` before the first save.
+    pub fn saved(&self) -> Option<Config> {
+        let text = fs::read_to_string(&self.path).ok()?;
+        Some(match serde_json::from_str::<Config>(&text) {
+            Ok(mut cfg) => {
+                cfg.normalize();
+                cfg
+            }
+            Err(e) => {
+                eprintln!("<4>{}: {e}; using defaults", self.path.display());
+                Config::default()
+            }
+        })
     }
 
     /// Atomic: a crash mid-write leaves the old file.

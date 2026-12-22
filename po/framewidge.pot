@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 16:13+0000\n"
+"POT-Creation-Date: 2026-12-22 16:17+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -83,6 +83,24 @@ msgstr ""
 msgid "Charge Limit"
 msgstr ""
 
+msgid "Cancel"
+msgstr ""
+
+msgid "Charge full once"
+msgstr ""
+
+msgid "Charging to 100%, then back to %1%. Unplugging ends it."
+msgstr ""
+
+msgid "Connect the charger first."
+msgstr ""
+
+msgid "The battery is full."
+msgstr ""
+
+msgid "Then back to %1%."
+msgstr ""
+
 msgid "Charge Rate Limit"
 msgstr ""
 
@@ -105,9 +123,6 @@ msgid ""
 "Calibrate to enable accurate RPM overlay.\n"
 "This takes about a minute and will spin the fan at different speeds.\n"
 "Your current fan settings will be restored after calibration."
-msgstr ""
-
-msgid "Cancel"
 msgstr ""
 
 msgid "Start Calibration"

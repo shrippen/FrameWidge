@@ -49,7 +49,11 @@ The service owns `io.github.shrippen.FrameWidge` on the system bus; the widget c
 
 ### Fan safety
 
-`ExecStopPost=framewidged --restore-fan` hands the fans back to the EC's own curve whenever the service stops or crashes, so a fan never stays at a fixed duty without its control loop.
+`ExecStopPost=framewidged --restore-fan` hands the fans back to the EC's own curve whenever the service stops or crashes, so a fan never stays at a fixed duty without its control loop. The same call writes the configured charge limit again.
+
+### Charge full once
+
+`StartFullCharge` lifts the charge limit to 100 % until the battery is full. It is a flag in the service's memory; the config keeps the user's limit all the time. So the limit comes back when the battery reports 100 %, the charger is unplugged, the user cancels, a day has passed (a battery that never reports 100 %), the service restarts (the control loop writes the config), or the service stops or crashes (`ExecStopPost`). After a power cut the service writes it at the next boot.
 
 ---
 
@@ -91,7 +95,7 @@ Tabs instead of the web UI's side-by-side panels — a popup can't render four c
 | Sensors | `ThermalHistorySince` | Canvas-based line chart, sensor checkboxes, time window slider |
 | Fan | `Config`, `SetConfig`, `Thermal` | Mode selector, manual duty slider, CurveEditor, curve presets (stored by the service, optionally applied by Plasma Activity or by the service on plug/unplug), calibration dialog, per-fan override tabs |
 | Power | `Power`, `SetPowerProfile` | AC state and the system power profile (power-profiles-daemon) |
-| Battery | `Power`, `Config`, `SetConfig` | Info bar + charge limit slider + rate limit with SoC threshold |
+| Battery | `Power`, `Config`, `SetConfig`, `StartFullCharge`, `CancelFullCharge` | Info bar + charge limit slider, "Charge full once" + rate limit with SoC threshold |
 
 There is no in-popup "Settings" tab: system info, telemetry poll config, and the log viewer all live in the right-click **Configure...** dialog's "System Info" page instead (`ConfigSystemInfo.qml`), alongside the existing "General" page (`ConfigGeneral.qml`) — see "Settings live in one place" below for why.
 
@@ -233,8 +237,9 @@ Bus name `io.github.shrippen.FrameWidge`, object `/io/github/shrippen/FrameWidge
 | `Thermal()` | `temps` (name → °C), `fans` (name, rpm) | Live temps/RPMs, sensor discovery |
 | `ThermalHistory()` | samples `ts_ms`, `temps`, `rpms` | widgets up to 1.3 |
 | `ThermalHistorySince(x since_ms)` | the samples newer than `since_ms` | SensorsPage graph: first the window, then only new samples |
-| `Power()` | `battery` (sysfs plus EC charge limit), `profile` (`active`, `available`) or null | PowerPage, BatteryPage, tray |
+| `Power()` | `battery` (sysfs plus EC charge limit and `full_charge`), `profile` (`active`, `available`) or null | PowerPage, BatteryPage, tray |
 | `SetPowerProfile(s)` | nothing; polkit | PowerPage |
+| `StartFullCharge()`, `CancelFullCharge()` | nothing; polkit | BatteryPage; shown only if `Power().battery` has `full_charge` (since 1.5) |
 | `Config()` | the settings | All pages (seed UI) |
 | `SetConfig(s patch)` | the new settings; polkit | All pages |
 | `System()` | `cpu`, `memory_total_mb`, `os` | System Info page |
