@@ -30,7 +30,7 @@ Installs the service and the widget. A running framework-control is stopped and 
 curl -fsSL https://raw.githubusercontent.com/shrippen/FrameWidge/main/install.sh | bash
 ```
 
-The script compares the service with the release's `SHA256SUMS` and `framework_tool` (a fixed version) with a checksum of its own, and stops if one differs.
+The programs the script downloads are checked before they are installed: the service against the release's `SHA256SUMS` (from the release after 1.4.1 on), `framework_tool` 0.6.6 against a fixed checksum. If one differs, it stops. A `framework_tool` you already have stays as it is; the source code (widget, a service built from it) is not checked.
 
 Then add **FrameWidge** via the Plasma widget picker.
 

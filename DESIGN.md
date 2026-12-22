@@ -167,9 +167,9 @@ All web-facing assets follow [shrippen/shrippen.github.io](https://github.com/sh
 
 Wrapper script that installs both service and plasmoid:
 
-1. Check prerequisites (`kpackagetool6`, `curl`)
+1. Check prerequisites (`kpackagetool6`, `curl`, `sha256sum`)
 2. Download this repo at the chosen channel's tag or `main`
-3. Service: the release asset `framewidged-x86_64-linux` (or a cargo build on `main`) to `/usr/local/bin`, `service/data/framewidged.service` to `/etc/systemd/system`, the D-Bus policy to `/etc/dbus-1/system.d`, the polkit action to `/usr/share/polkit-1/actions`, `framework_tool` from FrameworkComputer/framework-system to `/usr/local/lib/framewidge` unless one is on PATH. A framework-control unit is disabled; `Conflicts=` stops it. framewidged imports `/etc/framework-control/config.json` on its first start (fan settings of the active profile, battery, telemetry; its cpufreq settings are left to power-profiles-daemon).
+3. Service: the release asset `framewidged-x86_64-linux`, checked against the release's `SHA256SUMS` (releases up to 1.4.1 have none: a warning), or a cargo build on `main`, to `/usr/local/bin`, `service/data/framewidged.service` to `/etc/systemd/system`, the D-Bus policy to `/etc/dbus-1/system.d`, the polkit action to `/usr/share/polkit-1/actions`, `framework_tool` 0.6.6 (fixed checksum in the script) from FrameworkComputer/framework-system to `/usr/local/lib/framewidge` unless one is on PATH. A framework-control unit is disabled; `Conflicts=` stops it. framewidged imports `/etc/framework-control/config.json` on its first start (fan settings of the active profile, battery, telemetry; its cpufreq settings are left to power-profiles-daemon).
 4. Install plasmoid via `kpackagetool6 -t Plasma/Applet -i package/`
 
 Service install requires `sudo`; plasmoid install does not.
