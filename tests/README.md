@@ -8,6 +8,7 @@ tests/run_all.sh                               # everything
 tests/run_unit_tests.sh                        # all unit tests
 tests/run_unit_tests.sh 'tst_FanPage*.qml'     # one file
 tests/smoke/smoke_package.sh                   # lint + package validation
+tests/smoke/smoke_install.sh                   # install.sh with made-up downloads
 tests/smoke/smoke_plasmawindowed.sh            # real-host load test
 ```
 
@@ -43,6 +44,8 @@ The service has its own tests: `cargo test` in `service/` (unit tests, and the r
 - `kpackagetool6` accepts the package.
 
 Installs into a scratch `XDG_DATA_HOME`.
+
+`smoke_install.sh` runs `install.sh` with stand-ins for `curl`, `sudo`, `systemctl` and `kpackagetool6`: a wrong or missing checksum must stop it before anything runs as root.
 
 `smoke_plasmawindowed.sh` loads the complete widget in a real applet host via `plasmawindowed`, offscreen (`QT_QPA_PLATFORM=offscreen`). It uses scratch `XDG_DATA_HOME`/`XDG_CONFIG_HOME` and never contacts a real backend. Whatever listens on the default port is what gets tested, so the offline path is covered too. It catches errors that only appear on render, such as the earlier missing `Kirigami` import.
 

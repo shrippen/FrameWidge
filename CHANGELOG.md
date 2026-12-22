@@ -4,6 +4,9 @@
 
 ### English
 
+#### Improved
+- `install.sh` checks what it downloads: the service against the release's `SHA256SUMS`, `framework_tool` (now the fixed version 0.6.6) against Framework's file. A wrong checksum stops it before anything is installed.
+
 #### Fixed
 - With several fans (Framework 16) the tray, the tooltip and the Fan tab show the fastest one, no longer only the first. A fan standing still reads 0 RPM instead of nothing.
 - Long sensor names, such as the four of a Framework 13 AMD, no longer push the Sensors and Fan tabs past the popup's edge; the check boxes wrap.
@@ -16,6 +19,9 @@
 - The website in the widget's About page is FrameWidge's own, no longer that of framework-control.
 
 ### Deutsch
+
+#### Verbessert
+- `install.sh` prüft, was es lädt: den Dienst gegen die `SHA256SUMS` des Releases, `framework_tool` (jetzt fest Version 0.6.6) gegen die Datei von Framework. Eine falsche Prüfsumme bricht ab, bevor etwas installiert wird.
 
 #### Behoben
 - Bei mehreren Lüftern (Framework 16) zeigen Leiste, Tooltip und die Seite Lüfter den schnellsten, nicht mehr nur den ersten. Ein stehender Lüfter steht als 0 U/min da statt gar nicht.

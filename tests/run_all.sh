@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the full test suite: unit tests, then both smoke tests.
+# Runs the full test suite: unit tests, then the smoke tests.
 # See tests/README.md for what each layer actually covers.
 set -uo pipefail
 
@@ -16,6 +16,12 @@ echo "############################################"
 echo "# Smoke test: package/static checks"
 echo "############################################"
 "$SCRIPT_DIR/smoke/smoke_package.sh" || FAILED=1
+
+echo
+echo "############################################"
+echo "# Smoke test: install.sh with made-up downloads"
+echo "############################################"
+"$SCRIPT_DIR/smoke/smoke_install.sh" || FAILED=1
 
 echo
 echo "############################################"
