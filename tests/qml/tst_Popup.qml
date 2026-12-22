@@ -77,6 +77,10 @@ Item {
             return findItem(popup, function(item) { return item.manualDutyPct !== undefined; });
         }
 
+        function batteryPage() {
+            return findItem(popup, function(item) { return item.clValue !== undefined; });
+        }
+
         function findItem(item, matches) {
             if (matches(item)) return item;
             for (var i = 0; i < item.children.length; i++) {
@@ -103,6 +107,31 @@ Item {
             tryCompare(hint, "visible", true, 2000, "a refused change must be reported");
             verify(hint.text.indexOf("not authorized") >= 0, hint.text);
             tryCompare(fanPage(), "fanMode", "disabled", 2000, "the page shows what the service has");
+        }
+
+        // The service sends null for "no threshold".
+        function test_refusedThreshold_goesBackToNone() {
+            var field = findChild(popup, "socThresholdField");
+            batteryPage().rateEnabled = true;
+            rejectSaves("not authorized");
+            batteryPage().socThresholdPct = 80;
+            compare(field.value, 80);
+            batteryPage().applyRateLimit();
+
+            tryCompare(root, "saveError", "not authorized", 2000);
+            tryCompare(field, "value", 0, 2000, "the field must not keep the refused value");
+        }
+
+        // A missing key keeps the old value on the service: clearing must send null.
+        function test_clearedThreshold_isClearedOnTheService() {
+            batteryPage().rateEnabled = true;
+            batteryPage().socThresholdPct = 80;
+            batteryPage().applyRateLimit();
+            tryVerify(function() { return root.configData.battery.charge_rate_soc_threshold_pct === 80; }, 2000);
+
+            findChild(popup, "socThresholdClear").clicked();
+            tryVerify(function() { return root.configData.battery.charge_rate_soc_threshold_pct === null; }, 2000,
+                      "the service must drop the threshold");
         }
 
         function test_savedChange_clearsTheHint() {

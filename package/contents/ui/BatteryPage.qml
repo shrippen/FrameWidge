@@ -19,7 +19,7 @@ ColumnLayout {
     property int clValue: 100
     property bool rateEnabled: false
     property real rateC: 1.0
-    property var socThresholdPct: undefined
+    property var socThresholdPct: null // null: no threshold, as the service sends it
 
     property bool configLoaded: false
     property bool applyGuard: false // suppress re-apply while seeding from server state
@@ -45,7 +45,7 @@ ColumnLayout {
             rateEnabled = !!bat.charge_rate_c.enabled;
             rateC = bat.charge_rate_c.value || 1.0;
         }
-        socThresholdPct = bat.charge_rate_soc_threshold_pct;
+        socThresholdPct = bat.charge_rate_soc_threshold_pct ?? null;
         configLoaded = true;
         applyGuard = false;
     }
@@ -265,12 +265,13 @@ ColumnLayout {
 
         QQC2.SpinBox {
             KanteFieldSkin { control: parent }
+            objectName: "socThresholdField"
             from: 0
             to: 100
-            value: socThresholdPct !== undefined ? socThresholdPct : 0
+            value: socThresholdPct ?? 0
             editable: true
             onValueModified: {
-                socThresholdPct = value > 0 ? value : undefined;
+                socThresholdPct = value > 0 ? value : null;
                 applyRateLimit();
             }
         }
@@ -278,10 +279,11 @@ ColumnLayout {
         PlasmaComponents.Label { text: "%" }
 
         KantePlasmaButton {
+            objectName: "socThresholdClear"
             text: i18n("Clear")
-            visible: socThresholdPct !== undefined
+            visible: socThresholdPct !== null
             onClicked: {
-                socThresholdPct = undefined;
+                socThresholdPct = null;
                 applyRateLimit();
             }
         }

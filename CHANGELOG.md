@@ -5,11 +5,13 @@
 ### English
 
 #### Fixed
+- Clearing the charge threshold of the charge rate limit works; the service kept the old value.
 - When the service refuses a change (no permission, an invalid value), the popup says so and shows the values that are really in effect. Until now the control stayed on a value that was never set.
 
 ### Deutsch
 
 #### Behoben
+- Die Ladeschwelle der Laderate lässt sich löschen; der Dienst behielt den alten Wert.
 - Lehnt der Dienst eine Änderung ab (keine Berechtigung, ungültiger Wert), sagt das Popup es und zeigt wieder die Werte, die wirklich gelten. Bisher blieb der Regler auf einem Wert stehen, der nie gesetzt wurde.
 
 ## [1.4.1] — 2026-11-09
