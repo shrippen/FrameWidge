@@ -14,13 +14,7 @@ ColumnLayout {
 
     required property Item source
 
-    readonly property var tokens: ({
-        positive: Kirigami.Theme.positiveTextColor,
-        neutral: Kirigami.Theme.neutralTextColor,
-        negative: Kirigami.Theme.negativeTextColor,
-        text: Kirigami.Theme.textColor,
-        disabled: Kirigami.Theme.disabledTextColor
-    })
+    readonly property var tokens: ColorGrading.themeColors(Kirigami.Theme)
 
     spacing: Kirigami.Units.smallSpacing
 

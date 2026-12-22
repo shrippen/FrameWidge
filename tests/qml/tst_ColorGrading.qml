@@ -46,27 +46,11 @@ TestCase {
         compare(ColorGrading.hslToHex(0, 0, 0), "#000000");
     }
 
-    function test_gradeIndicatorColor_offlineIsAlwaysDisabled() {
-        compare(ColorGrading.gradeIndicatorColor(false, "temp", 95, colors), colors.disabled);
-        compare(ColorGrading.gradeIndicatorColor(false, "rpm", 10, colors), colors.disabled);
-    }
-
-    function test_gradeIndicatorColor_tempThresholds() {
-        compare(ColorGrading.gradeIndicatorColor(true, "temp", 40, colors), colors.positive);
-        compare(ColorGrading.gradeIndicatorColor(true, "temp", 70, colors), colors.positive, "70 is the inclusive boundary, still positive");
-        compare(ColorGrading.gradeIndicatorColor(true, "temp", 71, colors), colors.neutral);
-        compare(ColorGrading.gradeIndicatorColor(true, "temp", 85, colors), colors.neutral, "85 is the inclusive boundary, still neutral");
-        compare(ColorGrading.gradeIndicatorColor(true, "temp", 86, colors), colors.negative);
-    }
-
-    function test_gradeIndicatorColor_defaultsToTempModeWhenUndefined() {
-        compare(ColorGrading.gradeIndicatorColor(true, undefined, 90, colors), colors.negative);
-    }
-
-    function test_gradeIndicatorColor_nonTempModesUseTextColor() {
-        compare(ColorGrading.gradeIndicatorColor(true, "rpm", 95, colors), colors.text);
-        compare(ColorGrading.gradeIndicatorColor(true, "soc", 95, colors), colors.text);
-        compare(ColorGrading.gradeIndicatorColor(true, "icon", 95, colors), colors.text);
+    function test_tempColor_followsTheBands() {
+        compare(ColorGrading.tempColor(true, 60, "", colors), colors.positive, "60 is the inclusive boundary");
+        compare(ColorGrading.tempColor(true, 82, "", colors), colors.negative);
+        compare(ColorGrading.tempColor(false, 82, "", colors), colors.disabled);
+        compare(ColorGrading.tempColor(true, 82, '{"temp":[{"upTo":90,"color":"neutral"},{"upTo":null,"color":"negative"}]}', colors), colors.neutral);
     }
 
     // --- Configurable overlay bands ---

@@ -105,8 +105,8 @@ running as root does the work on the hardware; the widget only talks to that ser
   finding 2, fixed for the System style).
 - The "service unreachable" hint exists once per style with the same texts and commands
   (`AUDIT.md`, finding 4).
-- Colour bands and theme colours stand several times; the popup's header uses its own
-  limits (`AUDIT.md`, finding 6).
+- The default colour bands stand in `ColorGrading.js` and in `main.xml`, and `BandEditor.qml`
+  resolves theme colours itself (`AUDIT.md`, finding 6).
 - The fan page has four tasks and holds logic that belongs in `js/`
   (`AUDIT.md`, finding 7).
 - Two more pages hold logic without QML: the sensors page shapes the history and picks

@@ -23,6 +23,9 @@ Item {
     property var powerData: null
     property real cpuTemp: 55
     property int fanRpm: 2200
+    property int batterySoc: 78
+    property string toolTipMainText: ""
+    property string toolTipSubText: ""
     property alias configData: serviceConfig.values
     property alias saveError: serviceConfig.saveError
 
@@ -43,10 +46,16 @@ Item {
         id: plasmoid
         property QtObject configuration: QtObject {
             property string fanCurvePresetsJson: "[]"
+            property string compactDisplay: "icon"
+            property bool compactShowIcon: false
+            property int compactOverlayScale: 100
+            property string compactOverlayBands: ""
         }
     }
 
     Component { id: popupComponent; UI.FullRepresentation { width: 460; height: 700 } }
+
+    Component { id: trayComponent; UI.CompactRepresentation { width: 32; height: 32 } }
 
     TestCase {
         name: "Popup"
@@ -66,6 +75,8 @@ Item {
             tryVerify(function() { return done; }, 2000);
 
             root.saveError = "";
+            root.cpuTemp = 55;
+            plasmoid.configuration.compactOverlayBands = "";
             root.thermalData = { temps: { "cpu@4c": 55 }, fans: [{ name: "APU Fan", rpm: 2200 }] };
             serviceConfig.json = "";
             popup = createTemporaryObject(popupComponent, root);
@@ -95,6 +106,23 @@ Item {
             var done = false;
             MockBus.rejectSaves(message, function() { done = true; });
             tryVerify(function() { return done; }, 2000);
+        }
+
+        // One temperature, one color: tray number, tray dot, popup header.
+        function test_temperatureHasOneColor() {
+            var tray = createTemporaryObject(trayComponent, root);
+            var dot = findChild(popup, "tempDot");
+            plasmoid.configuration.compactDisplay = "temp";
+
+            root.cpuTemp = 82;
+            tryCompare(dot, "color", tray.overlayTextColor, 1000);
+            compare(tray.statusDotColor, tray.overlayTextColor);
+
+            plasmoid.configuration.compactOverlayBands = JSON.stringify({ temp: [{ upTo: 90, color: "#123456" }, { upTo: null, color: "negative" }] });
+            compare(tray.overlayTextColor, Qt.color("#123456"));
+            tryCompare(dot, "color", Qt.color("#123456"), 1000);
+            compare(tray.statusDotColor, Qt.color("#123456"));
+            plasmoid.configuration.compactDisplay = "icon";
         }
 
         // One sensor, one color: the line on the Sensors page and the

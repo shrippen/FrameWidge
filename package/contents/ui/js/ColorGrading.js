@@ -43,17 +43,6 @@ function sensorColor(name, names, dark, kanteColor) {
     return hslToHex((FIRST_HUE + i * GOLDEN_ANGLE) % 360, 65, dark ? 68 : 40);
 }
 
-// colors: { disabled, negative, neutral, positive, text }
-function gradeIndicatorColor(serviceOnline, mode, cpuTemp, colors) {
-    if (!serviceOnline) return colors.disabled;
-    if (mode === "temp" || mode === undefined) {
-        if (cpuTemp > 85) return colors.negative;
-        if (cpuTemp > 70) return colors.neutral;
-        return colors.positive;
-    }
-    return colors.text;
-}
-
 // --- Configurable value bands for the tray overlay text color ---
 //
 // Each display mode (temp/rpm/soc) maps to an ordered list of bands
@@ -134,6 +123,17 @@ function parseOverlayBands(json) {
     return result;
 }
 
+// The theme colors behind the band tokens. theme: Kirigami.Theme.
+function themeColors(theme) {
+    return {
+        disabled: theme.disabledTextColor,
+        negative: theme.negativeTextColor,
+        neutral: theme.neutralTextColor,
+        positive: theme.positiveTextColor,
+        text: theme.textColor
+    };
+}
+
 function resolveBandColor(color, colors) {
     if (colors[color] !== undefined) return colors[color]; // theme token
     return color; // literal #rrggbb
@@ -149,6 +149,11 @@ function gradeBandColor(serviceOnline, value, bands, colors) {
         }
     }
     return colors.text; // unreachable for normalized bands, defensive
+}
+
+// Color of a temperature by the user's bands, for every place that shows it.
+function tempColor(serviceOnline, temp, bandsJson, colors) {
+    return gradeBandColor(serviceOnline, temp, parseOverlayBands(bandsJson).temp, colors);
 }
 
 // --- Adapter for KanteBandEditor ---

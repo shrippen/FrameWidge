@@ -100,16 +100,12 @@ ColumnLayout {
                 spacing: Kirigami.Units.smallSpacing / 2
 
                 Rectangle {
+                    objectName: "tempDot"
                     Layout.preferredWidth: Kirigami.Units.smallSpacing
                     Layout.preferredHeight: width
                     radius: width / 2
-                    color: ColorGrading.gradeIndicatorColor(root.serviceOnline, "temp", root.cpuTemp, {
-                        disabled: Kirigami.Theme.disabledTextColor,
-                        negative: Kirigami.Theme.negativeTextColor,
-                        neutral: Kirigami.Theme.neutralTextColor,
-                        positive: Kirigami.Theme.positiveTextColor,
-                        text: Kirigami.Theme.textColor
-                    })
+                    color: ColorGrading.tempColor(root.serviceOnline, root.cpuTemp,
+                        plasmoid.configuration.compactOverlayBands, ColorGrading.themeColors(Kirigami.Theme))
                     Behavior on color { ColorAnimation { duration: Kirigami.Units.longDuration } }
                     Accessible.ignored: true // decorative; the label next to it carries the same info as text
                 }
