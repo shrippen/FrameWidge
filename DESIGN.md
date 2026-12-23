@@ -163,7 +163,7 @@ All web-facing assets follow [shrippen/shrippen.github.io](https://github.com/sh
 
 ### Plasma widget visual rules
 
-The System style follows "brand-accented Kirigami": close to native Plasma, with its own header and the brand accent. Not chosen: dashboard tiles, icon-only sidebar tabs, ambient tray gauge.
+The System style follows "brand-accented Kirigami": close to native Plasma, with its own header and the brand accent. Not chosen: dashboard tiles, icon-only sidebar tabs, ambient tray gauge (ring or arc in the tray icon: open, #52).
 
 - All interactive UI colors from `Kirigami.Theme.*` — never hardcode palette hex for buttons, text, selection
 - Brand accent `#E8DCC4` only for: icon mark fill in About/header, version badges
