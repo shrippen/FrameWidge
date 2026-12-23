@@ -190,7 +190,7 @@ Item {
         }
 
         // --- Presets ---
-        // The real org.kde.activities model is exercised live (see roadmap.md
+        // The real org.kde.activities model is exercised live (see DESIGN.md
         // for how its id/name/current roles were verified against
         // org.kde.ActivityManager's D-Bus API); these tests drive the pure
         // logic directly via currentActivityId/availableActivities, which
