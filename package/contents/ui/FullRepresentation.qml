@@ -100,16 +100,12 @@ ColumnLayout {
                 spacing: Kirigami.Units.smallSpacing / 2
 
                 Rectangle {
+                    objectName: "tempDot"
                     Layout.preferredWidth: Kirigami.Units.smallSpacing
                     Layout.preferredHeight: width
                     radius: width / 2
-                    color: ColorGrading.gradeIndicatorColor(root.serviceOnline, "temp", root.cpuTemp, {
-                        disabled: Kirigami.Theme.disabledTextColor,
-                        negative: Kirigami.Theme.negativeTextColor,
-                        neutral: Kirigami.Theme.neutralTextColor,
-                        positive: Kirigami.Theme.positiveTextColor,
-                        text: Kirigami.Theme.textColor
-                    })
+                    color: ColorGrading.tempColor(root.serviceOnline, root.cpuTemp,
+                        plasmoid.configuration.compactOverlayBands, ColorGrading.themeColors(Kirigami.Theme))
                     Behavior on color { ColorAnimation { duration: Kirigami.Units.longDuration } }
                     Accessible.ignored: true // decorative; the label next to it carries the same info as text
                 }
@@ -178,6 +174,46 @@ ColumnLayout {
         }
 
         Kirigami.Separator { Layout.fillWidth: true }
+
+        // A change the service refused; the page shows the real values again.
+        Kirigami.InlineMessage {
+            id: saveErrorHint
+            objectName: "saveErrorHint"
+            KanteMessageSkin { message: saveErrorHint }
+            Layout.fillWidth: true
+            Layout.margins: Kirigami.Units.smallSpacing
+            type: Kirigami.MessageType.Error
+            visible: root.saveError !== ""
+            text: i18n("Setting not saved: %1", root.saveError)
+            actions: Kirigami.Action {
+                icon.name: "dialog-close"
+                text: i18n("Dismiss")
+                onTriggered: root.saveError = ""
+            }
+        }
+
+        Kirigami.InlineMessage {
+            id: updateHint
+            objectName: "updateHint"
+            KanteMessageSkin { message: updateHint }
+            Layout.fillWidth: true
+            Layout.margins: Kirigami.Units.smallSpacing
+            type: Kirigami.MessageType.Information
+            visible: root.updateCheck.available
+            text: i18n("FrameWidge %1 is available.", root.updateCheck.latestVersion)
+            actions: [
+                Kirigami.Action {
+                    icon.name: "internet-services"
+                    text: i18n("What's new")
+                    onTriggered: Qt.openUrlExternally(root.updateCheck.latestUrl)
+                },
+                Kirigami.Action {
+                    icon.name: "dialog-close"
+                    text: i18n("Dismiss")
+                    onTriggered: root.updateCheck.dismiss()
+                }
+            ]
+        }
 
         // Tab content - scrollable so a popup squeezed shorter than its
         // contents still lets you reach every control, instead of clipping

@@ -9,21 +9,25 @@ import org.kde.activities as Activities
 
 import "Kante"
 import "KantePlasma"
+import "js/Api.js" as Api
 import "js/ColorGrading.js" as ColorGrading
 import "js/CurveMath.js" as CurveMath
+import "js/PerFan.js" as PerFan
 
 ColumnLayout {
     id: fanPage
     spacing: Kirigami.Units.smallSpacing
 
+    // Settings as the service sends them. Until its first answer the page is
+    // locked; what stands here is no default, only harmless (full duty, no stop).
     property string fanMode: "disabled" // disabled = Auto, manual, curve
-    property int manualDutyPct: 50
-    property int hysteresisC: 2
+    property int manualDutyPct: 100
+    property int hysteresisC: 0
     property int rateLimitPctPerStep: 100
     property int rateLimitDownPctPerStep: 100
     property bool rateLimitDownEnabled: false
-    property int pollMs: 2000
-    property var curvePoints: [[40, 0], [60, 40], [75, 80], [85, 100]]
+    property int pollMs: 0
+    property var curvePoints: []
     property var selectedSensors: []
 
     // Width from which the curve settings fit two label | spin box pairs per row.
@@ -31,18 +35,20 @@ ColumnLayout {
 
     // Per-fan overrides
     property var overrides: []
-    property var activeFan: "all" // "all" or fan index
+    property int activeFan: PerFan.ALL // whose settings the page shows
+    // Settings below can be changed: those for all fans, or the fan has its own.
+    readonly property bool editable: configLoaded && (activeFan === PerFan.ALL || !!PerFan.own(overrides, activeFan)[PerFan.keyOf(fanMode)])
+
+    // Speeds measured by the service per duty, null before.
+    property var calibration: null
 
     // Live data
-    property int liveRpm: root.fanRpm
+    property int liveRpm: activeFan !== PerFan.ALL && activeFan < fanCount ? root.thermalData.fans[activeFan].rpm : root.fanRpm
     property real liveTemp: root.cpuTemp
 
     // Relative luminance of the theme background, used to tune each
     // marker's color the same way SensorsPage tunes its chart lines.
-    readonly property bool darkTheme: {
-        var bg = Kirigami.Theme.backgroundColor;
-        return (0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b) < 0.5;
-    }
+    readonly property bool darkTheme: ColorGrading.isDark(Kirigami.Theme.backgroundColor)
 
     // One live marker per sensor actually feeding this curve, colored to
     // match that sensor's line in the Sensors tab. Falls back to a single
@@ -58,10 +64,7 @@ ColumnLayout {
             var name = selectedSensors[i];
             var v = temps[name];
             if (v === undefined) continue;
-            // Kante charts color series by their index in the sensor list (KanteLineChart).
-            var color = KanteStyle.active
-                ? KanteStyle.dataColor(availableSensors.indexOf(name))
-                : ColorGrading.sensorColor(name, darkTheme);
+            var color = ColorGrading.sensorColor(name, availableSensors, darkTheme, KanteStyle.active ? KanteStyle.dataColor : null);
             markers.push({ label: name, temp: v, color: color });
         }
         return markers;
@@ -121,6 +124,7 @@ ColumnLayout {
     function applyPreset(index) {
         if (index < 0 || index >= presets.length) return;
         var c = presets[index].curve || {};
+        showFan(PerFan.ALL); // a preset is for all fans
         fanMode = "curve"; // a curve preset only means something under curve mode
         curvePoints = c.points || curvePoints;
         hysteresisC = c.hysteresis_c !== undefined ? c.hysteresis_c : hysteresisC;
@@ -248,33 +252,65 @@ ColumnLayout {
         if (!data || !data.fan) return;
         applyGuard = true;
         var fan = data.fan;
-        fanMode = fan.mode || "disabled";
-        if (fan.manual) manualDutyPct = fan.manual.duty_pct || 50;
-        if (fan.curve) {
-            var c = fan.curve;
-            curvePoints = c.points || curvePoints;
-            hysteresisC = c.hysteresis_c !== undefined ? c.hysteresis_c : 2;
-            rateLimitPctPerStep = Math.max(1, c.rate_limit_pct_per_step || 100);
-            rateLimitDownEnabled = c.rate_limit_down_pct_per_step !== undefined && c.rate_limit_down_pct_per_step !== null;
-            rateLimitDownPctPerStep = c.rate_limit_down_pct_per_step || rateLimitPctPerStep;
-            pollMs = c.poll_ms || 2000;
-            selectedSensors = c.sensors || [];
-        }
+        fanMode = fan.mode;
         overrides = fan.overrides || [];
+        calibration = fan.calibration || null;
+        showSettings(fan);
         presets = fan.presets || [];
         if (!configLoaded) migrateLocalPresets(presets);
         configLoaded = true;
         applyGuard = false;
     }
 
+    // Puts the settings of the active fan on the page: its own, else those for all in `fan`.
+    // Reads `overrides`, not `fan`: a change just sent is not in there yet.
+    function showSettings(fan) {
+        var own = PerFan.own(overrides, activeFan);
+        var manual = own.manual || fan.manual;
+        if (manual) manualDutyPct = manual.duty_pct;
+        var c = own.curve || fan.curve;
+        if (c) {
+            curvePoints = c.points;
+            hysteresisC = c.hysteresis_c;
+            rateLimitPctPerStep = c.rate_limit_pct_per_step;
+            rateLimitDownEnabled = c.rate_limit_down_pct_per_step !== undefined && c.rate_limit_down_pct_per_step !== null;
+            rateLimitDownPctPerStep = c.rate_limit_down_pct_per_step || rateLimitPctPerStep;
+            pollMs = c.poll_ms;
+            selectedSensors = c.sensors || [];
+        }
+    }
+
+    // The settings on the page for the current mode, null for Auto.
+    function shownSetting() {
+        if (fanMode === "manual") return { duty_pct: Math.max(0, Math.min(100, manualDutyPct)) };
+        return fanMode === "curve" ? buildCurveConfig() : null;
+    }
+
+    // Shows the settings of `fan`; a change still waiting is saved for the fan it was made for.
+    function showFan(fan) {
+        if (fan === activeFan) return;
+        if (applyDebounce.running) {
+            applyDebounce.stop();
+            applyMode();
+        }
+        activeFan = fan;
+        if (root.configData && root.configData.fan) showSettings(root.configData.fan);
+    }
+
+    // On: the fan starts with what it runs on now. Off: it follows all fans again.
+    function setOwn(own) {
+        overrides = PerFan.withOwn(overrides, activeFan, PerFan.keyOf(fanMode), own ? shownSetting() : null);
+        root.saveConfig({ fan: { overrides: overrides } });
+    }
+
     function applyMode() {
         if (applyGuard) return;
         var patch = { fan: { mode: fanMode } };
-        if (fanMode === "manual") {
-            patch.fan.manual = { duty_pct: Math.max(0, Math.min(100, manualDutyPct)) };
-        }
-        if (fanMode === "curve") {
-            patch.fan.curve = buildCurveConfig();
+        var key = PerFan.keyOf(fanMode);
+        if (activeFan !== PerFan.ALL) {
+            if (key !== "" && editable) overrides = PerFan.withOwn(overrides, activeFan, key, shownSetting());
+        } else if (key !== "") {
+            patch.fan[key] = shownSetting();
         }
         if (overrides.length > 0) {
             patch.fan.overrides = overrides;
@@ -377,27 +413,17 @@ ColumnLayout {
         }
     }
 
-    // --- Fan tabs (multi-fan) ---
-    RowLayout {
+    // With several fans; a single one only if it has own settings (from framework-control).
+    FanTabs {
         Layout.fillWidth: true
         Layout.leftMargin: Kirigami.Units.largeSpacing
-        visible: fanCount > 1 && fanMode !== "disabled"
-        spacing: Kirigami.Units.smallSpacing
-
-        QQC2.TabButton {
-            text: i18n("All")
-            checked: activeFan === "all"
-            onClicked: activeFan = "all"
-        }
-
-        Repeater {
-            model: fanCount
-            QQC2.TabButton {
-                text: fanNames[index] || i18n("Fan %1", index + 1)
-                checked: activeFan === index
-                onClicked: activeFan = index
-            }
-        }
+        visible: (fanCount > 1 || overrides.length > 0) && fanMode !== "disabled"
+        enabled: configLoaded
+        names: fanNames
+        current: activeFan
+        own: editable
+        onPicked: function(fan) { showFan(fan); }
+        onOwnToggled: function(own) { setOwn(own); }
     }
 
     // --- Manual duty ---
@@ -406,8 +432,8 @@ ColumnLayout {
         Layout.leftMargin: Kirigami.Units.largeSpacing
         Layout.rightMargin: Kirigami.Units.largeSpacing
         visible: fanMode === "manual"
-        enabled: configLoaded
-        opacity: configLoaded ? 1 : 0.4
+        enabled: editable
+        opacity: editable ? 1 : 0.4
         Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
         spacing: Kirigami.Units.smallSpacing
 
@@ -427,9 +453,25 @@ ColumnLayout {
         }
 
         PlasmaComponents.Label {
-            text: manualDutyPct + "%"
+            objectName: "dutyLabel"
+            readonly property int rpm: PerFan.rpmAt(calibration, activeFan, manualDutyPct)
+            text: rpm >= 0 ? i18n("%1% ≈ %2 RPM", manualDutyPct, rpm) : manualDutyPct + "%"
             Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
         }
+    }
+
+    KantePlasmaButton {
+        objectName: "calibrateButton"
+        Layout.leftMargin: Kirigami.Units.largeSpacing
+        visible: fanMode === "manual" && root.serviceApi >= Api.CALIBRATION_API
+        enabled: configLoaded
+        text: calibration ? i18n("Measure speeds again…") : i18n("Measure speeds…")
+        onClicked: calibrationDialog.open()
+    }
+
+    CalibrationDialog {
+        id: calibrationDialog
+        onCalibrationDone: root.loadConfig()
     }
 
     // --- Curve controls ---
@@ -437,8 +479,8 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.margins: Kirigami.Units.smallSpacing
         visible: fanMode === "curve"
-        enabled: configLoaded
-        opacity: configLoaded ? 1 : 0.4
+        enabled: editable
+        opacity: editable ? 1 : 0.4
         Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
         spacing: Kirigami.Units.smallSpacing
 
@@ -463,12 +505,19 @@ ColumnLayout {
             }
         }
 
-        // System style: the Canvas editor.
+        // System style: the Canvas editor. It assigns `points` itself on an edit, which ends a
+        // plain binding; this one goes on, or the editor kept the curve of another fan.
+        Binding {
+            target: curveEditor
+            property: "points"
+            value: fanPage.curvePoints
+        }
         CurveEditor {
+            id: curveEditor
+            objectName: "curveEditor"
             visible: !KanteStyle.active
             Layout.fillWidth: true
             Layout.preferredHeight: Kirigami.Units.gridUnit * 12
-            points: fanPage.curvePoints
             liveMarkers: fanPage.curveLiveMarkers
             onPointsChanged: {
                 // A var array assignment always re-emits pointsChanged, so
@@ -538,8 +587,14 @@ ColumnLayout {
                 }
             }
 
-            PlasmaComponents.Label { text: i18n("Poll (ms):") }
+            // One interval for all fans, so not among a fan's own settings.
+            PlasmaComponents.Label {
+                visible: activeFan === PerFan.ALL
+                text: i18n("Poll (ms):")
+            }
             QQC2.SpinBox {
+                objectName: "pollField"
+                visible: activeFan === PerFan.ALL
                 KanteFieldSkin { control: parent }
                 from: 100
                 to: 10000
@@ -553,35 +608,21 @@ ColumnLayout {
             }
         }
 
-        // Sensor selection
-        RowLayout {
+        SensorPicker {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
             visible: availableSensors.length > 0
-
-            PlasmaComponents.Label { text: i18n("Sensors:") }
-
-            Repeater {
-                model: availableSensors
-                QQC2.CheckBox {
-                    KanteCheckSkin { control: parent }
-                    text: modelData
-                    checked: selectedSensors.indexOf(modelData) >= 0
-                    onToggled: {
-                        var s = selectedSensors.slice();
-                        var idx = s.indexOf(modelData);
-                        if (checked && idx < 0) s.push(modelData);
-                        else if (!checked && idx >= 0) s.splice(idx, 1);
-                        selectedSensors = s;
-                        applyMode();
-                    }
-                }
+            sensors: availableSensors
+            selected: selectedSensors
+            onPicked: function(names) {
+                selectedSensors = names;
+                applyMode();
             }
         }
 
         // Presets
         RowLayout {
             Layout.fillWidth: true
+            visible: activeFan === PerFan.ALL
             spacing: Kirigami.Units.smallSpacing
 
             PlasmaComponents.Label { text: i18n("Preset:") }

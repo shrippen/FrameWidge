@@ -48,7 +48,7 @@ pub struct FanConfig {
     pub curve: Option<Curve>,
     /// Per-fan settings (Framework 16 has two fans); a fan without one follows the global setting.
     pub overrides: Vec<Override>,
-    /// Duty -> RPM table measured by the widget's calibration dialog; only stored here.
+    /// Duty -> RPM tables measured by calibration.rs; for the widget, no rule reads them.
     pub calibration: Option<Value>,
     /// Named curves; one may switch on by itself when the power source changes.
     pub presets: Vec<Preset>,
@@ -308,17 +308,8 @@ impl Store {
 
     /// Own file, else framework-control's (imported), else defaults.
     pub fn load(&self, legacy: &Path) -> Config {
-        if let Ok(text) = fs::read_to_string(&self.path) {
-            return match serde_json::from_str::<Config>(&text) {
-                Ok(mut cfg) => {
-                    cfg.normalize();
-                    cfg
-                }
-                Err(e) => {
-                    eprintln!("<4>{}: {e}; using defaults", self.path.display());
-                    Config::default()
-                }
-            };
+        if let Some(cfg) = self.saved() {
+            return cfg;
         }
 
         let Ok(text) = fs::read_to_string(legacy) else {
@@ -332,6 +323,21 @@ impl Store {
             eprintln!("<4>{e}");
         }
         cfg
+    }
+
+    /// Own file, defaults if it cannot be parsed; `None` before the first save.
+    pub fn saved(&self) -> Option<Config> {
+        let text = fs::read_to_string(&self.path).ok()?;
+        Some(match serde_json::from_str::<Config>(&text) {
+            Ok(mut cfg) => {
+                cfg.normalize();
+                cfg
+            }
+            Err(e) => {
+                eprintln!("<4>{}: {e}; using defaults", self.path.display());
+                Config::default()
+            }
+        })
     }
 
     /// Atomic: a crash mid-write leaves the old file.
@@ -408,6 +414,14 @@ fn import(legacy: &Value) -> Config {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// The widget's tests run against this file; it must be what the service really sends.
+    #[test]
+    fn default_config_matches_the_fixture() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/default_config.json")).unwrap();
+        assert_eq!(serde_json::to_value(Config::default()).unwrap(), fixture);
+    }
 
     #[test]
     fn patch_merges_objects_and_replaces_arrays() {

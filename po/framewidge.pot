@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-09 18:46+0100\n"
+"POT-Creation-Date: 2026-12-22 17:21+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -83,6 +83,26 @@ msgstr ""
 msgid "Charge Limit"
 msgstr ""
 
+msgid "Cancel"
+msgstr ""
+
+msgid "Charge full once"
+msgstr ""
+
+msgid ""
+"Charging to 100%, then back to %1%. Unplugging or waking up from sleep ends "
+"it."
+msgstr ""
+
+msgid "Connect the charger first."
+msgstr ""
+
+msgid "The battery is full."
+msgstr ""
+
+msgid "Then back to %1%."
+msgstr ""
+
 msgid "Charge Rate Limit"
 msgstr ""
 
@@ -101,28 +121,26 @@ msgstr ""
 msgid "Fan Calibration"
 msgstr ""
 
+msgid "The service stopped it."
+msgstr ""
+
 msgid ""
-"Calibrate to enable accurate RPM overlay.\n"
-"This takes about a minute and will spin the fan at different speeds.\n"
-"Your current fan settings will be restored after calibration."
+"Measures how fast the fans turn at which duty; the Fan tab then shows the "
+"speed beside the duty.\n"
+"It takes up to a minute and gets loud. After it, or when you close this, "
+"your fan settings apply again."
 msgstr ""
 
-msgid "Cancel"
-msgstr ""
-
-msgid "Start Calibration"
-msgstr ""
-
-msgid "Starting calibration..."
+msgid "Not measured: %1"
 msgstr ""
 
 msgid "Testing %1% duty..."
 msgstr ""
 
-msgid "Saving calibration..."
+msgid "Starting calibration..."
 msgstr ""
 
-msgid "Done!"
+msgid "Start Calibration"
 msgstr ""
 
 msgid "Style:"
@@ -138,6 +156,38 @@ msgid "Kante Light"
 msgstr ""
 
 msgid "Poll interval (ms):"
+msgstr ""
+
+msgid "Heat warning:"
+msgstr ""
+
+msgid "Notify me when the CPU stays hot"
+msgstr ""
+
+msgid "Reads the temperature every 10 seconds, also while the popup is closed."
+msgstr ""
+
+msgid "Above:"
+msgstr ""
+
+msgid "%1 °C"
+msgstr ""
+
+msgid "For longer than:"
+msgstr ""
+
+msgid "%1 s"
+msgstr ""
+
+msgid "Updates:"
+msgstr ""
+
+msgid "Tell me about new versions"
+msgstr ""
+
+msgid ""
+"Asks shrippen.github.io at most once a day for the newest version. Nothing "
+"about you or your laptop is sent, nothing is installed."
 msgstr ""
 
 msgid "Tray display:"
@@ -176,7 +226,7 @@ msgid ""
 "Scales the data value shown on the tray icon, in percent of its default size."
 msgstr ""
 
-msgid "Overlay text colors by value"
+msgid "Colors by value"
 msgstr ""
 
 msgid "CPU temperature"
@@ -186,6 +236,9 @@ msgid "Fan speed"
 msgstr ""
 
 msgid "Battery charge"
+msgstr ""
+
+msgid "Setting not saved: %1"
 msgstr ""
 
 msgid "Service version:"
@@ -289,13 +342,16 @@ msgstr ""
 msgid "Curve"
 msgstr ""
 
-msgid "All"
-msgstr ""
-
 msgid "Duty:"
 msgstr ""
 
-msgid "%1 °C"
+msgid "%1% ≈ %2 RPM"
+msgstr ""
+
+msgid "Measure speeds again…"
+msgstr ""
+
+msgid "Measure speeds…"
 msgstr ""
 
 msgid "Hysteresis (°C):"
@@ -308,9 +364,6 @@ msgid "Separate down rate:"
 msgstr ""
 
 msgid "Poll (ms):"
-msgstr ""
-
-msgid "Sensors:"
 msgstr ""
 
 msgid "Preset:"
@@ -359,6 +412,12 @@ msgid ""
 "unplugged, also while the widget is closed."
 msgstr ""
 
+msgid "All"
+msgstr ""
+
+msgid "Own settings for this fan"
+msgstr ""
+
 msgid "CPU temperature: %1 °C"
 msgstr ""
 
@@ -377,19 +436,19 @@ msgstr ""
 msgid "Battery"
 msgstr ""
 
-msgid "Service offline"
+msgid "Dismiss"
 msgstr ""
 
-msgid "Service out of date"
+msgid "FrameWidge %1 is available."
 msgstr ""
 
-msgid "framework_tool not found"
+msgid "What's new"
 msgstr ""
 
-msgid "Battery: %1%"
+msgid "Copy"
 msgstr ""
 
-msgid "Connected"
+msgid "Copied"
 msgstr ""
 
 msgid "Service Not Reachable"
@@ -424,12 +483,6 @@ msgstr ""
 msgid "Install:"
 msgstr ""
 
-msgid "Copy"
-msgstr ""
-
-msgid "Copied"
-msgstr ""
-
 msgid "Already installed? Start the service:"
 msgstr ""
 
@@ -457,6 +510,9 @@ msgid ""
 "It sets the CPU's energy preference and the firmware's platform profile."
 msgstr ""
 
+msgid "Sensors:"
+msgstr ""
+
 msgid "Sensor temperature chart, no data yet"
 msgstr ""
 
@@ -467,4 +523,30 @@ msgid "Waiting for sensor data…"
 msgstr ""
 
 msgid "Window:"
+msgstr ""
+
+msgid "no reply from the service"
+msgstr ""
+
+msgid "Framework laptop is hot"
+msgstr ""
+
+msgid ""
+"The CPU has been above %1 °C for %2 seconds, now %3 °C. Check the fan curve "
+"and the vents."
+msgstr ""
+
+msgid "Service offline"
+msgstr ""
+
+msgid "Service out of date"
+msgstr ""
+
+msgid "framework_tool not found"
+msgstr ""
+
+msgid "Battery: %1%"
+msgstr ""
+
+msgid "Connected"
 msgstr ""

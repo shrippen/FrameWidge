@@ -24,9 +24,29 @@ ask() {
     read -rp "$prompt" "$var" <&3
 }
 
+# Stops unless FILE has the SHA-256 checksum SUM.
+check_sum() {
+    local file="$1" sum="$2"
+    echo "$sum  $file" | sha256sum --check --status \
+        || error "$(basename "$file"): wrong checksum. The download is damaged or was changed; nothing was installed."
+}
+
+# Checksum of a release's asset from its SHA256SUMS.
+release_sum() {
+    local tag="$1" asset="$2"
+    curl -fsSL "$REPO_URL/releases/download/$tag/SHA256SUMS" | awk -v name="$asset" '$2 == name { print $1 }'
+}
+
+# Releases carry SHA256SUMS from the one after this.
+LAST_WITHOUT_SUMS="1.4.1"
+has_sums() {
+    [ "$1" != "$LAST_WITHOUT_SUMS" ] && [ "$(printf '%s\n' "$1" "$LAST_WITHOUT_SUMS" | sort -V | tail -n1)" = "$1" ]
+}
+
 # --- Check prerequisites ---
 command -v kpackagetool6 >/dev/null 2>&1 || error "kpackagetool6 not found. Is KDE Plasma 6 installed?"
 command -v curl >/dev/null 2>&1 || error "curl is required."
+command -v sha256sum >/dev/null 2>&1 || error "sha256sum is required."
 
 # --- Release channel selection ---
 echo ""
@@ -111,7 +131,11 @@ fi
 SERVICE_DIR="$TMPDIR/repo/service"
 SERVICE_ASSET="framewidged-$(uname -m)-linux"
 TOOL_DIR="/usr/local/lib/framewidge"
-TOOL_URL="https://github.com/FrameworkComputer/framework-system/releases/latest/download/framework_tool"
+# Fixed version: the one whose sensor names the service knows (service/src/sensors.rs).
+# The checksum is that of the file in Framework's own release; change both together.
+TOOL_VERSION="v0.6.6"
+TOOL_SHA256="ebc2f3ca300dac6f484c02d058833372ff8dd3c23f2a74b63c774f8dc2f86171"
+TOOL_URL="https://github.com/FrameworkComputer/framework-system/releases/download/$TOOL_VERSION/framework_tool"
 
 echo ""
 echo "  The FrameWidge service (framewidged) reads the sensors and drives fans,"
@@ -128,6 +152,13 @@ answer="${answer:-Y}"
 if [[ "$answer" =~ ^[Yy] ]]; then
     SERVICE_BIN="$TMPDIR/framewidged"
     if [ "$DOWNLOAD_REF" != "main" ] && curl -fsSL -o "$SERVICE_BIN" "$REPO_URL/releases/download/$DOWNLOAD_REF/$SERVICE_ASSET"; then
+        if has_sums "$DOWNLOAD_REF"; then
+            SERVICE_SUM="$(release_sum "$DOWNLOAD_REF" "$SERVICE_ASSET")" || true
+            [ -n "$SERVICE_SUM" ] || error "No checksum for $SERVICE_ASSET in SHA256SUMS of release $DOWNLOAD_REF. Nothing was installed."
+            check_sum "$SERVICE_BIN" "$SERVICE_SUM"
+        else
+            warn "Release $DOWNLOAD_REF has no checksums; framewidged is not checked."
+        fi
         ok "Downloaded framewidged ($DOWNLOAD_REF)."
     elif command -v cargo >/dev/null 2>&1; then
         info "Building framewidged from source..."
@@ -139,8 +170,9 @@ if [[ "$answer" =~ ^[Yy] ]]; then
     fi
 
     if ! command -v framework_tool >/dev/null 2>&1 && [ ! -x "$TOOL_DIR/framework_tool" ]; then
-        info "Downloading framework_tool (FrameworkComputer/framework-system)..."
+        info "Downloading framework_tool $TOOL_VERSION (FrameworkComputer/framework-system)..."
         curl -fsSL -o "$TMPDIR/framework_tool" "$TOOL_URL" || error "framework_tool download failed."
+        check_sum "$TMPDIR/framework_tool" "$TOOL_SHA256"
         sudo install -Dm755 "$TMPDIR/framework_tool" "$TOOL_DIR/framework_tool"
     fi
 

@@ -18,9 +18,10 @@ use zbus::{interface, Connection};
 
 pub const BUS_NAME: &str = "io.github.shrippen.FrameWidge";
 pub const OBJECT_PATH: &str = "/io/github/shrippen/FrameWidge";
-/// Raised when the widget needs a method an older service lacks; the widget
-/// asks for an update below its level. 2: ThermalHistorySince.
-const API_LEVEL: u32 = 2;
+/// Raised with a new method. Below the level it needs the widget asks for an
+/// update; what a higher level brings it offers only there.
+/// 2: ThermalHistorySince. 3: calibration.
+const API_LEVEL: u32 = 3;
 const CONFIGURE_ACTION: &str = "io.github.shrippen.FrameWidge.configure";
 /// polkit CheckAuthorization flag: may show a password dialog.
 const ALLOW_USER_INTERACTION: u32 = 1;
@@ -80,6 +81,8 @@ impl Service {
             obj.extend(limit);
         }
 
+        battery["full_charge"] = json!(self.app.full_charge.running());
+
         let profile = profiles::read(conn).await;
         Ok(json!({ "battery": battery, "profile": profile }).to_string())
     }
@@ -94,6 +97,59 @@ impl Service {
         profiles::set(conn, &profile)
             .await
             .map_err(Error::InvalidArgs)
+    }
+
+    /// Lifts the charge limit until the battery is full, once (battery.rs).
+    async fn start_full_charge(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &Connection,
+    ) -> Result<()> {
+        self.authorize(conn, &header).await?;
+        if !self.app.tool.present() {
+            return Err(Error::Failed("framework_tool not found".into()));
+        }
+        let app = Arc::clone(&self.app);
+        blocking::unblock(move || app.full_charge.start(&app.config().battery, &app.battery()))
+            .await
+            .map_err(Error::Failed)
+    }
+
+    async fn cancel_full_charge(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &Connection,
+    ) -> Result<()> {
+        self.authorize(conn, &header).await?;
+        self.app.full_charge.cancel();
+        Ok(())
+    }
+
+    /// Measures the fans' speeds (calibration.rs); ends by itself.
+    async fn start_calibration(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &Connection,
+    ) -> Result<()> {
+        self.authorize(conn, &header).await?;
+        if !self.app.tool.present() {
+            return Err(Error::Failed("framework_tool not found".into()));
+        }
+        self.app.calibration.start().map_err(Error::Failed)
+    }
+
+    async fn cancel_calibration(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &Connection,
+    ) -> Result<()> {
+        self.authorize(conn, &header).await?;
+        self.app.calibration.cancel();
+        Ok(())
+    }
+
+    fn calibration(&self) -> Result<String> {
+        to_json(&self.app.calibration.status())
     }
 
     async fn versions(&self) -> Result<String> {

@@ -6,6 +6,7 @@ import org.kde.kirigami as Kirigami
 
 import "Kante"
 import "js/Api.js" as Api
+import "js/Readings.js" as Readings
 
 PlasmoidItem {
     id: root
@@ -24,6 +25,7 @@ PlasmoidItem {
     property string serviceVersion: ""
     // Health().api reaches Api.REQUIRED_API; below it the popup asks for an update.
     property bool serviceCurrent: true
+    property int serviceApi: 0
     readonly property bool serviceReady: serviceOnline && serviceCurrent && cliPresent
 
     // Thermal data
@@ -33,26 +35,29 @@ PlasmoidItem {
     property var powerData: null
 
     // Config data
-    property var configData: null
+    ServiceConfig { id: serviceConfig }
+    property alias configData: serviceConfig.values
+    // Why the last change was refused; "" once one is saved or the hint is dismissed.
+    property alias saveError: serviceConfig.saveError
+
+    readonly property UpdateCheck updateCheck: UpdateCheck {
+        version: Plasmoid.metaData.version
+        allowed: plasmoid.configuration.updateCheck
+        memory: plasmoid.configuration.updateMemory
+        onMemoryChanged: plasmoid.configuration.updateMemory = memory
+    }
+
+    readonly property TempWarning tempWarning: TempWarning {
+        active: plasmoid.configuration.tempAlert
+        limitC: plasmoid.configuration.tempAlertC
+        seconds: plasmoid.configuration.tempAlertSeconds
+    }
+    // Not cpuTemp: its binding may still hold the reading before.
+    onThermalDataChanged: tempWarning.reading(Readings.cpuTemp(thermalData))
 
     // Computed
-    property real cpuTemp: {
-        if (!thermalData || !thermalData.temps) return -1;
-        var temps = thermalData.temps;
-        // cpu@4c: the APU as the EC hwmon driver names it; APU/CPU: older framework_tool and the demo.
-        var preferred = ["cpu@4c", "APU", "CPU"];
-        for (var i = 0; i < preferred.length; i++) {
-            if (temps[preferred[i]] !== undefined) return temps[preferred[i]];
-        }
-        var keys = Object.keys(temps);
-        if (keys.length > 0) return temps[keys[0]];
-        return -1;
-    }
-
-    property int fanRpm: {
-        if (!thermalData || !thermalData.fans || thermalData.fans.length === 0) return -1;
-        return thermalData.fans[0].rpm || -1;
-    }
+    property real cpuTemp: Readings.cpuTemp(thermalData)
+    property int fanRpm: Readings.fanRpm(thermalData)
 
     property int batterySoc: {
         if (!powerData || !powerData.battery) return -1;
@@ -81,11 +86,16 @@ PlasmoidItem {
 
     // By default polling only runs while the popup is open. Background
     // polling (to keep the tray overlay live with the popup closed) is
-    // opt-in via the debug setting on the System Info KCM page; the idle
+    // opt-in: the debug setting on the System Info KCM page, or the
+    // temperature warning, which has nothing to watch without it. The idle
     // multiplier still applies there, since sub-2s precision isn't needed
     // for a widget just sitting in the tray.
     readonly property int idlePollMultiplier: 5
-    readonly property bool pollingActive: root.expanded || plasmoid.configuration.debugBackgroundPolling
+    readonly property bool pollingActive: root.expanded || plasmoid.configuration.debugBackgroundPolling || tempWarning.active
+    // The warning needs readings close enough together (TempAlert.MAX_GAP_MS).
+    readonly property int warningPollMs: 10000
+    readonly property int idlePollMs: Math.min(plasmoid.configuration.pollIntervalMs * idlePollMultiplier,
+                                               tempWarning.active ? warningPollMs : Infinity)
 
     Timer {
         id: healthTimer
@@ -102,7 +112,7 @@ PlasmoidItem {
 
     Timer {
         id: dataTimer
-        interval: Math.max(1000, plasmoid.configuration.pollIntervalMs * (root.expanded ? 1 : root.idlePollMultiplier))
+        interval: Math.max(1000, root.expanded ? plasmoid.configuration.pollIntervalMs : root.idlePollMs)
         running: root.serviceOnline && root.pollingActive
         repeat: true
         triggeredOnStart: true
@@ -125,6 +135,7 @@ PlasmoidItem {
                 serviceOnline = true;
                 cliPresent = data.cli_present || false;
                 serviceVersion = data.service_version || "";
+                serviceApi = data.api || 0;
                 serviceCurrent = Api.serviceCurrent(data);
                 if (!serviceCurrent) return;
                 if (!wasOnline || configData === null) loadConfig();
@@ -154,33 +165,25 @@ PlasmoidItem {
         loadConfig();
     }
 
-    // Last config handed to the pages, as JSON: they reseed only on a real
-    // change, so an edit waiting for its debounced save is not reset.
-    property string configJson: ""
-
-    function loadConfig() {
-        Api.get("Config", function(ok, data) {
-            if (!ok || !data) return;
-            var json = JSON.stringify(data);
-            if (json === configJson) return;
-            configJson = json;
-            configData = data;
-        });
-    }
-
-    function saveConfig(patch, callback) {
-        Api.setConfig(patch, function(ok, data) {
-            if (ok) loadConfig();
-            if (callback) callback(ok);
-        });
-    }
+    function loadConfig() { serviceConfig.load(); }
+    function saveConfig(patch, callback) { serviceConfig.save(patch, callback); }
 
     // name: one of powerData.profile.available
     function setPowerProfile(name, callback) {
-        Api.setPowerProfile(name, function(ok) {
+        Api.setPowerProfile(name, function(ok, data, error) {
+            serviceConfig.report(ok, error);
             if (ok) pollData();
             if (callback) callback(ok);
         });
+    }
+
+    function startFullCharge() { Api.startFullCharge(powerChanged); }
+    function cancelFullCharge() { Api.cancelFullCharge(powerChanged); }
+
+    // Reports a refused call and shows the state the service is in now.
+    function powerChanged(ok, data, error) {
+        serviceConfig.report(ok, error);
+        if (ok) pollData();
     }
 
     Component.onCompleted: {

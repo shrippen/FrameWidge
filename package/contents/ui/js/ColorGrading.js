@@ -26,34 +26,24 @@ function hslToHex(hue, saturationPct, lightnessPct) {
     return "#" + toHex(r) + toHex(g) + toHex(b);
 }
 
-// Deterministic per-sensor hue, with lightness tuned for the active Plasma
-// color scheme: dark themes need lighter lines to read against a dark
-// chart background, light themes need darker, more saturated ones to keep
-// contrast against white - a single fixed hex palette can't do both.
-function sensorColor(name, isDark) {
-    var hash = 0;
-    for (var i = 0; i < name.length; i++) {
-        hash = ((hash << 5) - hash) + name.charCodeAt(i);
-        hash |= 0;
-    }
-    var hue = Math.abs(hash) % 360;
-    var saturation = 65;
-    var lightness = isDark ? 68 : 40;
-    return hslToHex(hue, saturation, lightness);
+// bg: the theme's background color.
+function isDark(bg) {
+    return 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b < 0.5;
 }
 
-// colors: { disabled, negative, neutral, positive, text }
-function gradeIndicatorColor(serviceOnline, mode, cpuTemp, colors) {
-    if (!serviceOnline) return colors.disabled;
-    if (mode === "temp" || mode === undefined) {
-        if (cpuTemp > 85) return colors.negative;
-        if (cpuTemp > 70) return colors.neutral;
-        return colors.positive;
-    }
-    return colors.text;
+// Color of a sensor on every page, by its place in the sensor list `names`:
+// neighbours are far apart in hue (golden angle), and dark themes get
+// lighter lines. kanteColor: KanteStyle.dataColor in the Kante styles, else null.
+var FIRST_HUE = 210;
+var GOLDEN_ANGLE = 137.5;
+
+function sensorColor(name, names, dark, kanteColor) {
+    var i = names.indexOf(name);
+    if (kanteColor) return kanteColor(i);
+    return hslToHex((FIRST_HUE + i * GOLDEN_ANGLE) % 360, 65, dark ? 68 : 40);
 }
 
-// --- Configurable value bands for the tray overlay text color ---
+// --- Configurable value bands: tray text, and for temperatures the dots too ---
 //
 // Each display mode (temp/rpm/soc) maps to an ordered list of bands
 // [{ upTo: <number|null>, color: <token|#rrggbb> }, ...]. A band matches when
@@ -133,6 +123,17 @@ function parseOverlayBands(json) {
     return result;
 }
 
+// The theme colors behind the band tokens. theme: Kirigami.Theme.
+function themeColors(theme) {
+    return {
+        disabled: theme.disabledTextColor,
+        negative: theme.negativeTextColor,
+        neutral: theme.neutralTextColor,
+        positive: theme.positiveTextColor,
+        text: theme.textColor
+    };
+}
+
 function resolveBandColor(color, colors) {
     if (colors[color] !== undefined) return colors[color]; // theme token
     return color; // literal #rrggbb
@@ -148,6 +149,11 @@ function gradeBandColor(serviceOnline, value, bands, colors) {
         }
     }
     return colors.text; // unreachable for normalized bands, defensive
+}
+
+// Color of a temperature by the user's bands, for every place that shows it.
+function tempColor(serviceOnline, temp, bandsJson, colors) {
+    return gradeBandColor(serviceOnline, temp, parseOverlayBands(bandsJson).temp, colors);
 }
 
 // --- Adapter for KanteBandEditor ---

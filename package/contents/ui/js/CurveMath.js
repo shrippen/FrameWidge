@@ -42,3 +42,22 @@ function fromKantePoints(points) {
     }
     return out;
 }
+
+// The curve as the service runs it: framed by 0 °C -> 0 % and 100 °C -> 100 %.
+function framed(points) {
+    return [[0, 0]].concat(points, [[100, 100]]);
+}
+
+// Duty the service sets at `temp`; the same steps as duty_at in
+// service/src/fan.rs. e.g. 87 °C past the last point [75, 80] -> 90 %.
+function dutyAt(temp, points) {
+    var curve = framed(points);
+    for (var i = 1; i < curve.length; i++) {
+        var from = curve[i - 1], to = curve[i];
+        if (temp <= from[0]) return from[1];
+        if (temp > to[0]) continue;
+        if (to[0] === from[0]) return to[1];
+        return Math.round(from[1] + (temp - from[0]) / (to[0] - from[0]) * (to[1] - from[1]));
+    }
+    return 100;
+}

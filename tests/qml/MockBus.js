@@ -9,7 +9,21 @@ var MOCK_INTERFACE = "io.github.shrippen.FrameWidge.Mock";
 
 // callback(ok, text)
 function call(member, callback) {
-    var reply = DBus.SystemBus.asyncCall({ service: SERVICE, path: OBJECT_PATH, iface: MOCK_INTERFACE, member: member, arguments: [] });
+    send({ service: SERVICE, path: OBJECT_PATH, iface: MOCK_INTERFACE, member: member, arguments: [] }, callback);
+}
+
+// SetConfig and SetPowerProfile fail with `message` until Reset().
+function rejectSaves(message, callback) {
+    send({ service: SERVICE, path: OBJECT_PATH, iface: MOCK_INTERFACE, member: "RejectSaves", arguments: [message], signature: "(s)" }, callback);
+}
+
+// The next calibration fails with `message` until Reset().
+function failCalibration(message, callback) {
+    send({ service: SERVICE, path: OBJECT_PATH, iface: MOCK_INTERFACE, member: "FailCalibration", arguments: [message], signature: "(s)" }, callback);
+}
+
+function send(message, callback) {
+    var reply = DBus.SystemBus.asyncCall(message);
     function done() {
         var value = reply.value;
         callback(!reply.isError, reply.isError || value === undefined || value === null ? "" : String(value.value !== undefined ? value.value : value));

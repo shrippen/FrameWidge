@@ -14,13 +14,7 @@ ColumnLayout {
 
     required property Item source
 
-    readonly property var tokens: ({
-        positive: Kirigami.Theme.positiveTextColor,
-        neutral: Kirigami.Theme.neutralTextColor,
-        negative: Kirigami.Theme.negativeTextColor,
-        text: Kirigami.Theme.textColor,
-        disabled: Kirigami.Theme.disabledTextColor
-    })
+    readonly property var tokens: ColorGrading.themeColors(Kirigami.Theme)
 
     spacing: Kirigami.Units.smallSpacing
 
@@ -32,7 +26,7 @@ ColumnLayout {
 
     KanteBandEditor {
         Layout.fillWidth: true
-        // The tray text uses these colors: a swatch opens them as choices.
+        // The tray text and the temperature dots use these colors: a swatch opens them as choices.
         colors: [section.tokens.positive, section.tokens.neutral, section.tokens.negative, section.tokens.text, section.tokens.disabled]
         pick: true
         min: 0

@@ -11,7 +11,7 @@ KDE Plasma 6 tray widget for [Framework Laptops](https://frame.work): fan contro
 - **Fan control:** auto, manual duty, drag-and-drop curve editor, hysteresis, rate limiting, per-fan overrides (Framework 16), calibration wizard, curve presets that switch by Plasma Activity or when you plug in or unplug
 - **Sensors:** live temperature graphs, sensor selection, configurable time window
 - **Power:** the system power profile (power-profiles-daemon or tuned-ppd, the same switch as Plasma's battery applet)
-- **Battery:** charge/discharge wattage, health, cycles, charge limit (25–100%), rate limit with SoC threshold
+- **Battery:** charge/discharge wattage, health, cycles, charge limit (25–100%) with "Charge full once", rate limit with SoC threshold
 - **Tray:** temperature/RPM/SoC overlay, tooltip with live stats
 - **Offline detection:** setup guide when the backend is missing or stopped
 
@@ -29,6 +29,8 @@ Installs the service and the widget. A running framework-control is stopped and 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/shrippen/FrameWidge/main/install.sh | bash
 ```
+
+The programs the script downloads are checked before they are installed: the service against the release's `SHA256SUMS` (from the release after 1.4.1 on), `framework_tool` 0.6.6 against a fixed checksum. If one differs, it stops. A `framework_tool` you already have stays as it is; the source code (widget, a service built from it) is not checked.
 
 Then add **FrameWidge** via the Plasma widget picker.
 
@@ -68,6 +70,14 @@ sudo install -Dm755 service/target/release/framewidged /usr/local/bin/framewidge
 sudo systemctl restart framewidged
 kpackagetool6 -t Plasma/Applet -u package/
 ```
+
+### Heat warning
+
+Under **Configure → General** the widget can notify you when the CPU stays above a temperature for some time, for example with a blocked fan or a curve that is too quiet. Off by default; when on, it reads the temperature every 10 seconds, also with the popup closed. It only tells you: the laptop's firmware protects itself from overheating on its own.
+
+### New versions
+
+The widget asks `https://shrippen.github.io/versions.json` at most once a day which version is the newest and shows a hint in the popup if yours is older. It is a plain download of one fixed file: no parameters, no cookies, nothing about you or your laptop (the server sees your IP address, as with any download). It never installs anything. A beta counts as its final version, so it does not announce that one. Switch it off under **Configure → General → Updates**. The KDE Store package does not ask; Discover announces updates there.
 
 ## Uninstall
 

@@ -28,15 +28,12 @@ ColumnLayout {
     // (dual boot with the RTC in local time, then NTP).
     readonly property int clockSlackMs: 5000
     property int windowSeconds: 300
-    property int telemetryPollMs: 2000
+    property int telemetryPollMs: 0 // the service's; 0 until it answers
 
     // Relative luminance of the theme background, used to tune sensor line
     // colors for contrast (see ColorGrading.sensorColor) instead of relying
     // on one fixed hex palette that only reads well in one color scheme.
-    readonly property bool darkTheme: {
-        var bg = Kirigami.Theme.backgroundColor;
-        return (0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b) < 0.5;
-    }
+    readonly property bool darkTheme: ColorGrading.isDark(Kirigami.Theme.backgroundColor)
 
     // Text for screen readers: the drawn lines carry no information for them.
     readonly property string chartSummary: {
@@ -107,7 +104,7 @@ ColumnLayout {
 
     function seedTelemetryConfig(data) {
         if (!data || !data.telemetry) return;
-        telemetryPollMs = data.telemetry.poll_ms || 2000;
+        telemetryPollMs = data.telemetry.poll_ms;
         historyTimer.interval = Math.max(1000, telemetryPollMs);
     }
 
@@ -411,38 +408,21 @@ ColumnLayout {
         }
     }
 
-    // Kante charts color a line by its index in the sensor list.
     function sensorColor(name) {
-        var i = availableSensors.indexOf(name);
-        if (KanteStyle.active) return KanteStyle.dataColor(i);
-        return ColorGrading.hslToHex((210 + i * 137.5) % 360, 65, darkTheme ? 68 : 40);
+        return ColorGrading.sensorColor(name, availableSensors, darkTheme, KanteStyle.active ? KanteStyle.dataColor : null);
     }
 
     Kirigami.Separator { Layout.fillWidth: true }
 
     // --- Controls ---
-    RowLayout {
+    SensorPicker {
         Layout.fillWidth: true
         Layout.margins: Kirigami.Units.smallSpacing
-        spacing: Kirigami.Units.smallSpacing
-
-        PlasmaComponents.Label { text: i18n("Sensors:") }
-
-        Repeater {
-            model: availableSensors
-            QQC2.CheckBox {
-                KanteCheckSkin { control: parent }
-                text: modelData
-                checked: selectedSensors.indexOf(modelData) >= 0
-                onToggled: {
-                    var s = selectedSensors.slice();
-                    var idx = s.indexOf(modelData);
-                    if (checked && idx < 0) s.push(modelData);
-                    else if (!checked && idx >= 0) s.splice(idx, 1);
-                    selectedSensors = s;
-                    buildSeries();
-                }
-            }
+        sensors: availableSensors
+        selected: selectedSensors
+        onPicked: function(names) {
+            selectedSensors = names;
+            buildSeries();
         }
     }
 

@@ -4,7 +4,7 @@
         "Name": "FrameWidge",
         "Description": "Native Plasma widget for Framework Laptop control (fans, power, battery, sensors)",
         "Icon": "framewidge",
-        "Version": "1.4.1",
+        "Version": "1.5",
         "Authors": [
             {
                 "Name": "Arian",
@@ -13,7 +13,7 @@
         ],
         "Category": "Hardware",
         "License": "MIT",
-        "Website": "https://github.com/ozturkkl/framework-control"
+        "Website": "https://shrippen.github.io/FrameWidge/"
     },
     "X-Plasma-API": "declarativeappletscript",
     "X-Plasma-API-Minimum-Version": "6.1",

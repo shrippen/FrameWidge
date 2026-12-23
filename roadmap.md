@@ -53,7 +53,7 @@ Goal: the widget behaves correctly under normal and adverse conditions before an
 - [ ] Fix B5: remove the dead `Api.get` call in `SettingsPage`'s log fetch; keep only the raw XHR, add an error label.
 - [ ] Fix B6/B7: introduce a single source of truth — have pages read initial state from `root.configData` (populated once at startup + after every save) instead of each doing its own `/api/config` fetch, and re-sync local mirrors whenever `root.configData` changes elsewhh. Use the existing `configLoaded` flags to gate control visibility/enablement until first load completes.
 - [ ] Remove dead code: `debounce`/`debouncedPost` stubs in `Api.js` (replace with a real shared debounce helper used by Phase 0's slider fix, or delete if each page rolls its own `Timer`), the unused `colors` array in `SensorsPage.qml`.
-- [ ] Add basic failure feedback: a transient inline banner/toast when `saveConfig` fails, instead of silently reverting.
+- [x] Add basic failure feedback: an inline message when `saveConfig` fails, instead of silently reverting.
 
 ### Phase 1 — State & reliability hardening
 Goal: make multi-tab / multi-instance state consistent and robust to backend hiccups.
@@ -132,7 +132,7 @@ Goal: close remaining gaps vs. the web UI (where valuable) and prepare for a sta
 
 A hint when a newer release exists, for installs nothing else updates. Format and rules: `shrippen.github.io/overview/VERSIONS.md`.
 
-- [ ] Only in the package attached to Gitea/GitHub releases (installed with `kpackagetool6`); the KDE Store and AUR build leaves it out, because Discover announces updates there. Build switch in the packaging script, checked like the demo exclusion
-- [ ] `KanteUpdateCheck { project: "framewidge"; version: Plasmoid.metaData.version; enabled: … }` with `KanteCallout` (link, dismiss); config keys `updateCheck` (default on) and `updateMemory` (persist `memory`); always off in demo mode
-- [ ] README: what is fetched (`https://shrippen.github.io/versions.json`, no parameters, at most once a day) and how to switch it off
+- [x] Only in the package attached to Gitea/GitHub releases (installed with `kpackagetool6`); the KDE Store and AUR build leaves it out, because Discover announces updates there. Build switch in the packaging script, checked like the demo exclusion
+- [x] `KanteUpdateCheck { project: "framewidge"; version: Plasmoid.metaData.version; enabled: … }` with a message in the popup (link, dismiss); config keys `updateCheck` (default on) and `updateMemory` (persist `memory`); always off in demo mode
+- [x] README: what is fetched (`https://shrippen.github.io/versions.json`, no parameters, at most once a day) and how to switch it off
 - [ ] After every release run `python3 ../shrippen.github.io/overview/tools/build-versions.py` and commit `docs/versions.json` there

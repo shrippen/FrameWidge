@@ -42,13 +42,7 @@ MouseArea {
     // Shared color map for all ColorGrading calls; the band color tokens in
     // the KCM config ("positive" etc.) resolve against these, so the default
     // band colors automatically follow the active Breeze color scheme.
-    readonly property var themeColors: ({
-        disabled: Kirigami.Theme.disabledTextColor,
-        negative: Kirigami.Theme.negativeTextColor,
-        neutral: Kirigami.Theme.neutralTextColor,
-        positive: Kirigami.Theme.positiveTextColor,
-        text: Kirigami.Theme.textColor
-    })
+    readonly property var themeColors: ColorGrading.themeColors(Kirigami.Theme)
 
     // The overlay text color is graded by the displayed value through the
     // user-configurable bands (KCM). parseOverlayBands falls back to the
@@ -59,14 +53,10 @@ MouseArea {
         overlayBands[plasmoid.configuration.compactDisplay] || [],
         themeColors)
 
-    // The status dot is a health indicator, not a data readout - it must
-    // always grade by temperature regardless of what compactDisplay is
-    // showing (unlike the overlay text, which grades by the displayed value
-    // through the configurable bands). Passing compactDisplay's actual mode
-    // here (e.g. "icon") made gradeIndicatorColor fall through to a flat,
-    // never-changing text color - this is the fix for that.
-    property color statusDotColor: ColorGrading.gradeIndicatorColor(
-        root.serviceOnline, "temp", root.cpuTemp, themeColors)
+    // The status dot shows the temperature whatever compactDisplay says, by
+    // the same bands as the number.
+    property color statusDotColor: ColorGrading.tempColor(
+        root.serviceOnline, root.cpuTemp, plasmoid.configuration.compactOverlayBands, themeColors)
 
     // "icon" mode shows the plain icon (+ a small status dot). The other
     // modes (temp/rpm/soc) show the live number by itself, unless

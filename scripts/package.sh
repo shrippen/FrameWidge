@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Builds the widget package for a release: OUT/framewidge-VERSION.plasmoid (a zip of package/).
+# Builds the widget packages for a release (zips of package/):
+#   OUT/framewidge-VERSION.plasmoid        for GitHub; looks for new versions itself
+#   OUT/framewidge-VERSION-store.plasmoid  for the KDE Store; does not, Discover does
 #   scripts/package.sh VERSION OUT
 # Stops if the version in package/metadata.json or service/Cargo.toml differs from VERSION,
 # or if anything of the demo (only an internal screenshot tool) is in the package.
@@ -24,7 +26,21 @@ leftovers="$(grep -rlE 'ScreenshotRunner|FrameWidge\.Mock|FRAMEWIDGE_SCREENSHOT|
 [ -z "$(find "$PACKAGE" -name 'world.json' -o -name 'shots.json' -o -name 'backend.py')" ] || fail "demo data in the package"
 
 mkdir -p "$OUT"
-target="$(cd "$OUT" && pwd)/framewidge-$VERSION.plasmoid"
-rm -f "$target"
-(cd "$PACKAGE" && zip -qr -X "$target" . -x '*/.*')
-echo "$target"
+OUT="$(cd "$OUT" && pwd)"
+
+# pack DIR FILE
+pack() {
+    rm -f "$2"
+    (cd "$1" && zip -qr -X "$2" . -x '*/.*')
+    echo "$2"
+}
+
+pack "$PACKAGE" "$OUT/framewidge-$VERSION.plasmoid"
+
+STORE="$(mktemp -d)"
+trap 'rm -rf "$STORE"' EXIT
+cp -a "$PACKAGE/." "$STORE"
+SWITCH="contents/ui/js/Build.js"
+sed -i 's/^var UPDATE_CHECK = true;$/var UPDATE_CHECK = false;/' "$STORE/$SWITCH"
+grep -q '^var UPDATE_CHECK = false;$' "$STORE/$SWITCH" || fail "cannot switch off the update check in $SWITCH"
+pack "$STORE" "$OUT/framewidge-$VERSION-store.plasmoid"

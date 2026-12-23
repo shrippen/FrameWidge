@@ -13,28 +13,22 @@ ColumnLayout {
     Layout.fillHeight: true
     Layout.margins: Kirigami.Units.largeSpacing
 
+    OfflineText { id: hint }
+
     Item { Layout.fillHeight: true }
 
     Kirigami.Icon {
         Layout.alignment: Qt.AlignHCenter
         width: Kirigami.Units.iconSizes.huge
         height: width
-        source: root.serviceOnline ? "dialog-warning" : "network-disconnect"
+        source: hint.reason === OfflineText.Reason.Unreachable ? "network-disconnect" : "dialog-warning"
         opacity: 0.6
     }
 
     PlasmaExtras.Heading {
         Layout.alignment: Qt.AlignHCenter
         level: 3
-        text: {
-            if (!root.serviceOnline)
-                return i18n("Service Not Reachable");
-            if (!root.serviceCurrent)
-                return i18n("Service Out of Date");
-            if (!root.cliPresent)
-                return i18n("framework_tool Not Found");
-            return "";
-        }
+        text: hint.title
     }
 
     PlasmaComponents.Label {
@@ -44,15 +38,7 @@ ColumnLayout {
         wrapMode: Text.WordWrap
         horizontalAlignment: Text.AlignHCenter
         opacity: 0.7
-        text: {
-            if (!root.serviceOnline)
-                return i18n("The FrameWidge service (framewidged) is not running or not installed.\n\nInstall it with the command below, or start it if already installed.");
-            if (!root.serviceCurrent)
-                return i18n("The installed service (framewidged %1) is older than this widget.\n\nUpdate it with the command below.", root.serviceVersion);
-            if (!root.cliPresent)
-                return i18n("The service is running but cannot find framework_tool.\nCheck the service logs for details.");
-            return "";
-        }
+        text: hint.text
     }
 
     // Install (or update) command
@@ -60,13 +46,13 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.leftMargin: Kirigami.Units.largeSpacing
         Layout.rightMargin: Kirigami.Units.largeSpacing
-        visible: !root.serviceOnline || !root.serviceCurrent
+        visible: hint.showInstall
         spacing: Kirigami.Units.smallSpacing
 
         PlasmaComponents.Label {
             Layout.fillWidth: true
             font.bold: true
-            text: root.serviceOnline ? i18n("Update:") : i18n("Install:")
+            text: hint.installLabel
         }
 
         QQC2.TextArea {
@@ -75,7 +61,7 @@ ColumnLayout {
             readOnly: true
             wrapMode: TextEdit.WrapAnywhere
             font.family: "monospace"
-            text: "curl -fsSL https://raw.githubusercontent.com/shrippen/FrameWidge/main/install.sh | bash"
+            text: hint.installCommand
             background: Rectangle {
                 color: Kirigami.Theme.alternateBackgroundColor
                 radius: 4
@@ -99,20 +85,20 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.leftMargin: Kirigami.Units.largeSpacing
         Layout.rightMargin: Kirigami.Units.largeSpacing
-        visible: !root.serviceOnline
+        visible: hint.showStart
         spacing: Kirigami.Units.smallSpacing
 
         PlasmaComponents.Label {
             Layout.fillWidth: true
             font.bold: true
-            text: i18n("Already installed? Start the service:")
+            text: hint.startLabel
         }
 
         QQC2.TextArea {
             Layout.fillWidth: true
             readOnly: true
             font.family: "monospace"
-            text: "sudo systemctl enable --now framewidged"
+            text: hint.startCommand
             wrapMode: TextEdit.WrapAnywhere
             background: Rectangle {
                 color: Kirigami.Theme.alternateBackgroundColor

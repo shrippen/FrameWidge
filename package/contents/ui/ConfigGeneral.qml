@@ -5,6 +5,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
 
 import "Kante"
+import "js/Build.js" as Build
 import "js/ColorGrading.js" as ColorGrading
 
 KCM.SimpleKCM {
@@ -14,6 +15,10 @@ KCM.SimpleKCM {
     property alias cfg_visualStyle: styleCombo.currentIndex
     property alias cfg_compactDisplay: displayCombo.currentValue
     property alias cfg_compactShowIcon: showIconCheck.checked
+    property alias cfg_updateCheck: updateCheckBox.checked
+    property alias cfg_tempAlert: tempAlertCheck.checked
+    property alias cfg_tempAlertC: tempAlertField.value
+    property alias cfg_tempAlertSeconds: tempAlertSecondsField.value
     property alias cfg_compactOverlayScale: overlayScaleField.value
 
     // The band editors are too stateful for a property alias: they hold a
@@ -70,8 +75,51 @@ KCM.SimpleKCM {
             editable: true
         }
 
+        QQC2.CheckBox {
+            id: tempAlertCheck
+            Kirigami.FormData.label: i18n("Heat warning:")
+            text: i18n("Notify me when the CPU stays hot")
+            QQC2.ToolTip.text: i18n("Reads the temperature every 10 seconds, also while the popup is closed.")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: 500
+        }
+
+        QQC2.SpinBox {
+            id: tempAlertField
+            Kirigami.FormData.label: i18n("Above:")
+            from: 50
+            to: 110
+            editable: true
+            enabled: tempAlertCheck.checked
+            textFromValue: function(value, locale) { return i18n("%1 °C", value) }
+            valueFromText: function(text, locale) { return parseInt(text) }
+        }
+
+        QQC2.SpinBox {
+            id: tempAlertSecondsField
+            Kirigami.FormData.label: i18n("For longer than:")
+            from: 10
+            to: 3600
+            stepSize: 10
+            editable: true
+            enabled: tempAlertCheck.checked
+            textFromValue: function(value, locale) { return i18n("%1 s", value) }
+            valueFromText: function(text, locale) { return parseInt(text) }
+        }
+
+        QQC2.CheckBox {
+            id: updateCheckBox
+            Kirigami.FormData.label: i18n("Updates:")
+            text: i18n("Tell me about new versions")
+            visible: Build.UPDATE_CHECK
+            QQC2.ToolTip.text: i18n("Asks shrippen.github.io at most once a day for the newest version. Nothing about you or your laptop is sent, nothing is installed.")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: 500
+        }
+
         QQC2.ComboBox {
             id: displayCombo
+            objectName: "displayCombo"
             Kirigami.FormData.label: i18n("Tray display:")
             model: [
                 { value: "temp", text: i18n("CPU Temperature") },
@@ -110,13 +158,14 @@ KCM.SimpleKCM {
 
         QQC2.Label {
             Kirigami.FormData.isSection: true
-            text: i18n("Overlay text colors by value")
-            visible: displayCombo.currentValue !== "icon"
+            text: i18n("Colors by value")
         }
 
         BandEditor {
             id: tempBands
-            visible: displayCombo.currentValue !== "icon" && !KanteStyle.active
+            objectName: "tempBands"
+            // Always: the dots on the icon and in the popup use them too.
+            visible: !KanteStyle.active
             mode: "temp"
             title: i18n("CPU temperature")
             unit: "°C"
@@ -126,13 +175,14 @@ KCM.SimpleKCM {
         }
 
         KanteBandSection {
-            visible: displayCombo.currentValue !== "icon" && KanteStyle.active
+            visible: KanteStyle.active
             source: tempBands
             Layout.fillWidth: true
         }
 
         BandEditor {
             id: rpmBands
+            objectName: "rpmBands"
             visible: displayCombo.currentValue !== "icon" && !KanteStyle.active
             mode: "rpm"
             title: i18n("Fan speed")
@@ -150,6 +200,7 @@ KCM.SimpleKCM {
 
         BandEditor {
             id: socBands
+            objectName: "socBands"
             visible: displayCombo.currentValue !== "icon" && !KanteStyle.active
             mode: "soc"
             title: i18n("Battery charge")

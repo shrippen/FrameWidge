@@ -14,12 +14,15 @@ ColumnLayout {
 
     property var battery: root.powerData ? root.powerData.battery : null
 
-    // Config-seeded values
+    // "Charge full once" is running; undefined: the service cannot do it (before 1.5).
+    readonly property var fullCharge: battery ? battery.full_charge : undefined
+
+    // Settings as the service sends them; null or 0 there: no limit set, shown as the maximum.
     property bool clEnabled: false
     property int clValue: 100
     property bool rateEnabled: false
     property real rateC: 1.0
-    property var socThresholdPct: undefined
+    property var socThresholdPct: null // null: no threshold, as the service sends it
 
     property bool configLoaded: false
     property bool applyGuard: false // suppress re-apply while seeding from server state
@@ -45,7 +48,7 @@ ColumnLayout {
             rateEnabled = !!bat.charge_rate_c.enabled;
             rateC = bat.charge_rate_c.value || 1.0;
         }
-        socThresholdPct = bat.charge_rate_soc_threshold_pct;
+        socThresholdPct = bat.charge_rate_soc_threshold_pct ?? null;
         configLoaded = true;
         applyGuard = false;
     }
@@ -202,6 +205,33 @@ ColumnLayout {
         }
     }
 
+    // Once to 100 %, e.g. before a trip; the service puts the limit back by itself.
+    RowLayout {
+        objectName: "fullChargeRow"
+        Layout.fillWidth: true
+        Layout.leftMargin: Kirigami.Units.largeSpacing
+        Layout.rightMargin: Kirigami.Units.largeSpacing
+        spacing: Kirigami.Units.smallSpacing
+        visible: batteryPage.fullCharge !== undefined && clEnabled && clValue < 100
+
+        KantePlasmaButton {
+            objectName: "fullChargeButton"
+            text: batteryPage.fullCharge ? i18n("Cancel") : i18n("Charge full once")
+            enabled: !!battery && (!!battery.full_charge || (!!battery.ac_present && !(battery.percentage >= 100)))
+            onClicked: batteryPage.fullCharge ? root.cancelFullCharge() : root.startFullCharge()
+        }
+
+        PlasmaComponents.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: {
+                if (batteryPage.fullCharge) return i18n("Charging to 100%, then back to %1%. Unplugging or waking up from sleep ends it.", clValue);
+                if (!battery || !battery.ac_present) return i18n("Connect the charger first.");
+                return battery.percentage >= 100 ? i18n("The battery is full.") : i18n("Then back to %1%.", clValue);
+            }
+        }
+    }
+
     // --- Charge Rate Control ---
     KantePlasmaHeading {
         Layout.leftMargin: Kirigami.Units.smallSpacing
@@ -265,12 +295,13 @@ ColumnLayout {
 
         QQC2.SpinBox {
             KanteFieldSkin { control: parent }
+            objectName: "socThresholdField"
             from: 0
             to: 100
-            value: socThresholdPct !== undefined ? socThresholdPct : 0
+            value: socThresholdPct ?? 0
             editable: true
             onValueModified: {
-                socThresholdPct = value > 0 ? value : undefined;
+                socThresholdPct = value > 0 ? value : null;
                 applyRateLimit();
             }
         }
@@ -278,10 +309,11 @@ ColumnLayout {
         PlasmaComponents.Label { text: "%" }
 
         KantePlasmaButton {
+            objectName: "socThresholdClear"
             text: i18n("Clear")
-            visible: socThresholdPct !== undefined
+            visible: socThresholdPct !== null
             onClicked: {
-                socThresholdPct = undefined;
+                socThresholdPct = null;
                 applyRateLimit();
             }
         }

@@ -49,13 +49,19 @@ The service owns `io.github.shrippen.FrameWidge` on the system bus; the widget c
 
 ### Fan safety
 
-`ExecStopPost=framewidged --restore-fan` hands the fans back to the EC's own curve whenever the service stops or crashes, so a fan never stays at a fixed duty without its control loop.
+`ExecStopPost=framewidged --restore-fan` hands the fans back to the EC's own curve whenever the service stops or crashes, so a fan never stays at a fixed duty without its control loop. The same call writes the configured charge limit again.
+
+### Charge full once
+
+`StartFullCharge` lifts the charge limit to 100 % until the battery is full. It is a flag in the service's memory; the config keeps the user's limit all the time. So the limit comes back when the battery reports 100 %, the charger is unplugged, the user cancels, the laptop wakes from sleep (nobody saw whether it was unplugged meanwhile), a day has passed (a battery that never reports 100 %), the service restarts (the control loop writes the config), or the service stops or crashes (`ExecStopPost`). After a power cut the service writes it at the next boot. While the laptop sleeps on the charger nothing runs, so the EC keeps 100 % until it wakes.
+
+A failed write is repeated: by the running service after 20 s, three times, then every 10 minutes (a call that hung only every 10 minutes: it holds up the fan control); by `--restore-fan` every second for 5 s, first the fans, then the limit.
 
 ---
 
 ## Polling
 
-Polling only runs while the popup is open; background polling (live tray overlay with the popup closed) is opt-in via the `debugBackgroundPolling` setting on the System Info KCM page. framework-control logged every HTTP request to the journal, which was the reason for the opt-in; framewidged logs no calls, so this default can be revisited.
+Polling only runs while the popup is open; background polling (live tray overlay with the popup closed) is opt-in via the `debugBackgroundPolling` setting on the System Info KCM page, and runs while the heat warning is on (`tempAlert`, every 10 s at most). framework-control logged every HTTP request to the journal, which was the reason for the opt-in; framewidged logs no calls, so this default can be revisited.
 
 ---
 
@@ -69,6 +75,8 @@ The widget handles three states:
 | **cli_missing** | Health returns `cli_present: false` | Warning about missing `framework_tool` |
 | **ok** | Health returns successfully with CLI present | Full tabbed interface |
 
+A change the service refuses (polkit, an invalid value) shows as a message above the page with the reason, and the page reads the real values again.
+
 ---
 
 ## UI Layout
@@ -76,9 +84,9 @@ The widget handles three states:
 ### Compact representation (tray)
 
 - Custom monochrome chip glyph (`icons/framewidge.svg`), rendered via `Kirigami.Icon { isMask: true }` so it recolors to match the panel like Breeze's own symbolic icons; opacity 0.4 when offline
-- Tooltip with CPU temp, fan RPM, battery SoC, and fan mode
+- Tooltip with CPU temp, fan RPM (of the fastest fan) and battery SoC
 - Configurable via `compactDisplay` (temp/RPM/SoC/icon-only), `compactShowIcon` (bool): the latter, when true and a data mode is selected, stacks the icon above the number instead of one replacing the other — and `compactOverlayScale` (int, 50–200 %): scales the data overlay's size
-- The overlay text is plain background-free text, colored by the displayed value through user-configurable bands (`compactOverlayBands`, JSON: per mode an ordered list of `{upTo, color}` thresholds, last band open-ended). Band colors are theme tokens (`positive`/`neutral`/`negative`/…, resolved against the active Breeze scheme at render time) or custom `#rrggbb` values picked in the KCM color dialog; any number of bands ≥ 1 works, editable per mode in the KCM with reset-to-defaults. Only the status dot in icon-only mode keeps its own hardcoded temperature grading
+- The overlay text stands on a translucent background, colored by the displayed value through user-configurable bands (`compactOverlayBands`, JSON: per mode an ordered list of `{upTo, color}` thresholds, last band open-ended). Band colors are theme tokens (`positive`/`neutral`/`negative`/…, resolved against the active Breeze scheme at render time) or custom `#rrggbb` values picked in the KCM color dialog; any number of bands ≥ 1 works, editable per mode in the KCM with reset-to-defaults. The status dot in icon-only mode and the dot in the popup's header use the temperature bands too
 
 ### Full representation (popup)
 
@@ -87,9 +95,9 @@ Tabs instead of the web UI's side-by-side panels — a popup can't render four c
 | Tab | D-Bus methods | Notes |
 |-----|--------------|-------|
 | Sensors | `ThermalHistorySince` | Canvas-based line chart, sensor checkboxes, time window slider |
-| Fan | `Config`, `SetConfig`, `Thermal` | Mode selector, manual duty slider, CurveEditor, curve presets (stored by the service, optionally applied by Plasma Activity or by the service on plug/unplug), calibration dialog, per-fan override tabs |
+| Fan | `Config`, `SetConfig`, `Thermal`, `StartCalibration`, `CancelCalibration`, `Calibration` | Mode selector, manual duty slider, CurveEditor, curve presets (stored by the service, optionally applied by Plasma Activity or by the service on plug/unplug), calibration dialog, settings per fan |
 | Power | `Power`, `SetPowerProfile` | AC state and the system power profile (power-profiles-daemon) |
-| Battery | `Power`, `Config`, `SetConfig` | Info bar + charge limit slider + rate limit with SoC threshold |
+| Battery | `Power`, `Config`, `SetConfig`, `StartFullCharge`, `CancelFullCharge` | Info bar + charge limit slider, "Charge full once" + rate limit with SoC threshold |
 
 There is no in-popup "Settings" tab: system info, telemetry poll config, and the log viewer all live in the right-click **Configure...** dialog's "System Info" page instead (`ConfigSystemInfo.qml`), alongside the existing "General" page (`ConfigGeneral.qml`) — see "Settings live in one place" below for why.
 
@@ -122,18 +130,24 @@ Interactive Canvas element with:
 - Grid: 0–100 °C x-axis, 0–100% duty y-axis, 20-unit gridlines
 - Click to add point, drag to move, double-click to remove (minimum 2 points)
 - Points sorted by temperature after every interaction
-- Line segments between points (no spline interpolation in the editor — the backend handles interpolation)
+- Line segments between points, and to the service's end points 0 °C / 0 % and 100 °C / 100 % (System style; no spline interpolation in the editor — the backend handles interpolation)
 
 ### Calibration
 
-Mirrors the web UI's `CalibrationModal.svelte` logic:
+`StartCalibration` lets the service measure which speed each fan reaches at which duty (`service/src/calibration.rs`). The widget only starts it and shows how far it is; up to 1.4 its dialog, which nothing opened, would have driven the fans itself through `SetConfig` and left them at the last duty if it went away.
 
-1. Save current fan mode
-2. Step through duties [100, 80, 60, 40, 20]
-3. At each duty, set manual mode, wait for RPM stability (5-reading window, stdev ≤ 30, timeout 10 s)
-4. Record median RPM
-5. Append [0, 0], sort, save to `fan.calibration`
-6. Restore previous fan mode
+1. The control loop steps through the duties [100, 80, 60, 40, 20] in place of the user's mode. The config keeps the user's mode all the time.
+2. At each duty it waits 3 s, then until five readings in a row (every 500 ms) lie within 60 RPM, at most 10 s in all, and takes their median per fan.
+3. It adds [0, 0], sorts and saves the tables to `fan.calibration`: `fans` holds `{ index, points }` per fan, `points` the first fan's as before.
+4. The fans go to the EC, then the user's mode applies again.
+
+It ends early, with step 4 and nothing saved, when the user cancels or closes the dialog or the popup, nobody has asked for `Calibration` for 5 s (plasmashell crashed), the EC refuses a duty, no temperature or fan can be read, a sensor reaches 90 °C, or no fan turns at 100 %. If the service itself stops or crashes, `ExecStopPost` hands the fans to the EC; a calibration does not resume.
+
+The Fan tab shows the measured speed beside a manual duty.
+
+### Settings per fan
+
+With several fans (Framework 16) the Fan tab has a choice "All / fan 1 / fan 2". A fan follows the settings for all fans until "Own settings for this fan" gives it a manual duty or a curve of its own (`fan.overrides`: `{ index, manual, curve }`), each for its mode. The poll interval and presets are for all fans. When a setting goes away the service hands the fans to the EC before it sets the others, so that none stays at its last duty.
 
 ---
 
@@ -152,7 +166,7 @@ All web-facing assets follow [shrippen/shrippen.github.io](https://github.com/sh
 - All interactive UI colors from `Kirigami.Theme.*` — never hardcode palette hex for buttons, text, selection
 - Brand accent `#E8DCC4` only for: icon mark fill in About/header, version badges
 - Canvas charts use `Kirigami.Theme.highlightColor` for the curve line, `Kirigami.Theme.disabledTextColor` for grid, `Kirigami.Theme.textColor` for labels and points
-- Sensor line colors: deterministic hash-based from sensor name, HSL lightness tuned per light/dark color scheme (see `ColorGrading.sensorColor`)
+- Sensor colors: by the sensor's place in the sensor list, the same on every page, HSL lightness tuned per light/dark color scheme (see `ColorGrading.sensorColor`)
 - Tab bar icons must be monochrome: use a real Breeze `*-symbolic` icon name via `icon.name` (auto-tints to match theme text color). Always use a real theme icon here, never a custom `icon.source` + custom `contentItem` — `icon.color` does **not** recolor an arbitrary `icon.source` on `QQC2.TabButton` (only named theme icons auto-tint), and a hand-built `contentItem` isn't measured by `QQC2.TabBar`'s width allocation the same way `icon`+`text` is, which visibly overflowed into the next tab when tried for Power. Search the installed Breeze theme (`find /usr/share/icons/breeze -iname '*<concept>*symbolic*'`) for a reasonable semantic fit before picking one; the tray icon (`icons/framewidge.svg`, `Kirigami.Icon { isMask: true }`) is a different, unrelated case — `Kirigami.Icon`'s masking is proven reliable, it's specifically `QQC2.TabButton`'s icon pipeline that doesn't support it
 - **Style setting (System / Kante / Kante Light)**: `visualStyle` in `main.xml`, bound to `KanteStyle.kind` in `main.qml`. System is the default and renders the plain Plasma popup; Kante draws over it (skins, `KanteTabBar`, `KanteEmptyState`, `KantePlasma*` wrappers), never changes the platform controls. The Kante modules in `package/contents/ui` are vendored unchanged (a Plasma Store package cannot use import paths); elements Kante lacks are added to Kante, not built here. Kante 1.9 is vendored. In the Kante styles the fan curve is `KanteCurveEditor` (live sensor readings as `markers`, handles in text colors), the Sensors chart `KanteLineChart` (`axis`, hover read-out, legend as `KanteChip`, lines colored by `KanteStyle.dataColor` in sensor-list order) and the tray color bands `KanteBandSection` (`KanteBandEditor` with `pick`, converted from and to the stored thresholds by `ColorGrading.toKanteBands`/`fromKanteBands`); the offline commands are `KanteCommandBox`. System keeps the Canvas editor and chart and `BandEditor`, which also holds the band state for the settings page.
 - The popup's width is fixed (`Layout.minimumWidth == maximumWidth == preferredWidth` in `FullRepresentation.qml`); only height is resizable, since the tab content (sliders, combo boxes, the curve graph) doesn't reflow sensibly when squeezed or stretched horizontally
@@ -165,9 +179,9 @@ All web-facing assets follow [shrippen/shrippen.github.io](https://github.com/sh
 
 Wrapper script that installs both service and plasmoid:
 
-1. Check prerequisites (`kpackagetool6`, `curl`)
+1. Check prerequisites (`kpackagetool6`, `curl`, `sha256sum`)
 2. Download this repo at the chosen channel's tag or `main`
-3. Service: the release asset `framewidged-x86_64-linux` (or a cargo build on `main`) to `/usr/local/bin`, `service/data/framewidged.service` to `/etc/systemd/system`, the D-Bus policy to `/etc/dbus-1/system.d`, the polkit action to `/usr/share/polkit-1/actions`, `framework_tool` from FrameworkComputer/framework-system to `/usr/local/lib/framewidge` unless one is on PATH. A framework-control unit is disabled; `Conflicts=` stops it. framewidged imports `/etc/framework-control/config.json` on its first start (fan settings of the active profile, battery, telemetry; its cpufreq settings are left to power-profiles-daemon).
+3. Service: the release asset `framewidged-x86_64-linux`, checked against the release's `SHA256SUMS` (releases up to 1.4.1 have none: a warning), or a cargo build on `main`, to `/usr/local/bin`, `service/data/framewidged.service` to `/etc/systemd/system`, the D-Bus policy to `/etc/dbus-1/system.d`, the polkit action to `/usr/share/polkit-1/actions`, `framework_tool` 0.6.6 (fixed checksum in the script) from FrameworkComputer/framework-system to `/usr/local/lib/framewidge` unless one is on PATH. A framework-control unit is disabled; `Conflicts=` stops it. framewidged imports `/etc/framework-control/config.json` on its first start (fan settings of the active profile, battery, telemetry; its cpufreq settings are left to power-profiles-daemon).
 4. Install plasmoid via `kpackagetool6 -t Plasma/Applet -i package/`
 
 Service install requires `sudo`; plasmoid install does not.
@@ -231,8 +245,11 @@ Bus name `io.github.shrippen.FrameWidge`, object `/io/github/shrippen/FrameWidge
 | `Thermal()` | `temps` (name → °C), `fans` (name, rpm) | Live temps/RPMs, sensor discovery |
 | `ThermalHistory()` | samples `ts_ms`, `temps`, `rpms` | widgets up to 1.3 |
 | `ThermalHistorySince(x since_ms)` | the samples newer than `since_ms` | SensorsPage graph: first the window, then only new samples |
-| `Power()` | `battery` (sysfs plus EC charge limit), `profile` (`active`, `available`) or null | PowerPage, BatteryPage, tray |
+| `Power()` | `battery` (sysfs plus EC charge limit and `full_charge`), `profile` (`active`, `available`) or null | PowerPage, BatteryPage, tray |
 | `SetPowerProfile(s)` | nothing; polkit | PowerPage |
+| `StartCalibration()`, `CancelCalibration()` | nothing; polkit | CalibrationDialog; shown only from `Health().api` 3 (since 1.5) |
+| `Calibration()` | `{ state: idle, running, done or failed; duty_pct, progress_pct, error }`; asking keeps a calibration going | CalibrationDialog, every 500 ms |
+| `StartFullCharge()`, `CancelFullCharge()` | nothing; polkit | BatteryPage; shown only if `Power().battery` has `full_charge` (since 1.5) |
 | `Config()` | the settings | All pages (seed UI) |
 | `SetConfig(s patch)` | the new settings; polkit | All pages |
 | `System()` | `cpu`, `memory_total_mb`, `os` | System Info page |

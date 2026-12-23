@@ -4,7 +4,7 @@
 //! The curve state machine follows framework-control's
 //! `service/src/tasks/fan_curve.rs` (MIT).
 
-use crate::config::{Curve, FanConfig, FanMode, PCT_MAX};
+use crate::config::{Curve, FanConfig, FanMode, Override, PCT_MAX};
 use crate::sensors::{self, Thermal};
 use crate::tool::{Fan, Tool};
 use std::collections::{BTreeMap, HashMap};
@@ -16,9 +16,21 @@ pub const IDLE_POLL: Duration = Duration::from_millis(500);
 /// Steps without a temperature before a curve hands the fans to the EC.
 const BLIND_STEPS: u32 = 3;
 
+/// Who is set by what. A change starts afresh.
+#[derive(PartialEq)]
+struct Topology {
+    mode: FanMode,
+    /// There is a setting for all fans in this mode.
+    global: bool,
+    /// The fans are set one by one.
+    single: bool,
+    /// Fans with a setting of their own in this mode.
+    own: Vec<u32>,
+}
+
 #[derive(Default)]
 pub struct Fans {
-    last: Option<(FanMode, bool)>,
+    last: Option<Topology>,
     applied: HashMap<Fan, u32>,
     steppers: HashMap<Fan, Stepper>,
     /// Handing the fans to the EC failed; try again next step.
@@ -52,11 +64,16 @@ impl Fans {
         self.note_fans(thermal.fans.len());
 
         // A new mode or topology starts the curve from the current reading.
-        let topology = (fan.mode, !fan.overrides.is_empty());
-        let changed = self.last != Some(topology);
-        if changed {
+        let topology = Topology::of(fan);
+        let changed = self.last.as_ref() != Some(&topology);
+        // A fan nothing sets now must not stay at its last duty.
+        let hand_over = topology.has_gaps() && (changed || self.auto_pending);
+        if changed || hand_over {
             self.applied.clear();
             self.steppers.clear();
+        }
+        if hand_over {
+            self.hand_to_ec(tool);
         }
 
         match fan.mode {
@@ -65,7 +82,7 @@ impl Fans {
                     self.hand_to_ec(tool);
                 }
             }
-            FanMode::Manual => self.manual(tool, fan, self.fan_count.unwrap_or(0), changed),
+            FanMode::Manual => self.manual(tool, fan, self.fan_count.unwrap_or(0)),
             FanMode::Curve => self.curve(tool, fan, thermal),
         }
         self.last = Some(topology);
@@ -93,12 +110,18 @@ impl Fans {
             if handover {
                 eprintln!("<4>fan: no temperature; the EC's own curve takes over");
             }
-            self.applied.clear();
-            self.steppers.clear();
-            self.last = None;
-            self.hand_to_ec(tool);
+            self.release(tool);
         }
         IDLE_POLL
+    }
+
+    /// Hands the fans to the EC and forgets what was set, so that the next
+    /// step applies the user's mode afresh. For whoever else set a duty.
+    pub fn release(&mut self, tool: &Tool) {
+        self.applied.clear();
+        self.steppers.clear();
+        self.last = None;
+        self.hand_to_ec(tool);
     }
 
     /// Learns the fan count from a reading (0: none taken). A fan that failed
@@ -121,18 +144,13 @@ impl Fans {
         log_err(result);
     }
 
-    fn manual(&mut self, tool: &Tool, fan: &FanConfig, fan_count: usize, changed: bool) {
+    fn manual(&mut self, tool: &Tool, fan: &FanConfig, fan_count: usize) {
         let global = fan.manual.as_ref().map(|m| m.duty_pct.min(PCT_MAX));
 
         if fan.overrides.is_empty() {
-            match global {
-                Some(duty) => self.apply(tool, Fan::All, duty),
-                // No duty set: the EC's own curve, not the last duty of another mode.
-                None => {
-                    if changed || self.auto_pending {
-                        self.hand_to_ec(tool);
-                    }
-                }
+            // Without a duty the fans are the EC's, see `has_gaps`.
+            if let Some(duty) = global {
+                self.apply(tool, Fan::All, duty);
             }
             return;
         }
@@ -159,7 +177,14 @@ impl Fans {
             return;
         }
 
-        for i in 0..thermal.fans.len() as u32 {
+        // A fan that fails to read hides the ones after it. So also the known
+        // ones, and those already set: none may stay at its last duty.
+        let known = self.fan_count.unwrap_or(0).max(thermal.fans.len()) as u32;
+        let set = self.steppers.keys().filter_map(|fan| match fan {
+            Fan::Index(i) => Some(i + 1),
+            Fan::All => None,
+        });
+        for i in 0..set.max().unwrap_or(0).max(known) {
             let own = fan
                 .overrides
                 .iter()
@@ -198,6 +223,31 @@ impl Fans {
             }
             Err(e) => eprintln!("<4>fan {fan:?}: {e}"),
         }
+    }
+}
+
+impl Topology {
+    fn of(fan: &FanConfig) -> Topology {
+        let own = |o: &&Override| match fan.mode {
+            FanMode::Disabled => false,
+            FanMode::Manual => o.manual.is_some(),
+            FanMode::Curve => o.curve.is_some(),
+        };
+        Topology {
+            mode: fan.mode,
+            global: match fan.mode {
+                FanMode::Disabled => false,
+                FanMode::Manual => fan.manual.is_some(),
+                FanMode::Curve => fan.curve.is_some(),
+            },
+            single: !fan.overrides.is_empty(),
+            own: fan.overrides.iter().filter(own).map(|o| o.index).collect(),
+        }
+    }
+
+    /// Whether some fan may be set by nothing. In Auto `step` hands over itself.
+    fn has_gaps(&self) -> bool {
+        self.mode != FanMode::Disabled && (self.single || !self.global)
     }
 }
 

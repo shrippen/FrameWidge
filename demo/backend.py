@@ -35,9 +35,14 @@ def load(t):
                                     + RENDER["burst"] * math.sin(phase * 1.7)))
 
 
+# Sensor names of the demo world -> as the service reports them (service/src/sensors.rs).
+SENSOR_NAMES = {"APU": "cpu@4c", "CPU": "cpu_f75303@4d"}
+FAN_NAME = "APU Fan"
+
+
 def temps(t):
     x = load(t)
-    return {name: round(idle + rise * x, 1) for name, (idle, rise) in HW["sensors"].items()}
+    return {SENSOR_NAMES.get(name, name): round(idle + rise * x, 1) for name, (idle, rise) in HW["sensors"].items()}
 
 
 def fan_rpm(t):
@@ -47,7 +52,7 @@ def fan_rpm(t):
 
 def thermal():
     t = time.time()
-    return {"temps": temps(t), "fans": [{"name": HW["fan"]["name"], "rpm": fan_rpm(t)}]}
+    return {"temps": temps(t), "fans": [{"name": FAN_NAME, "rpm": fan_rpm(t)}]}
 
 
 def history():
@@ -57,7 +62,7 @@ def history():
 
 mock.INITIAL_CONFIG["fan"]["mode"] = "curve"
 mock.INITIAL_CONFIG["fan"]["curve"]["points"] = HW["fan_curve"]
-mock.INITIAL_CONFIG["fan"]["curve"]["sensors"] = [HW["fan"]["sensor"]]
+mock.INITIAL_CONFIG["fan"]["curve"]["sensors"] = [SENSOR_NAMES[HW["fan"]["sensor"]]]
 mock.INITIAL_CONFIG["battery"]["charge_limit_max_pct"] = {"enabled": True, "value": HW["charge_limit"]}
 
 mock.POWER["battery"].update({

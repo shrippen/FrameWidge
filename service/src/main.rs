@@ -11,6 +11,7 @@
 //! Runs as root (systemd): `framework_tool` needs it for the EC.
 
 mod battery;
+mod calibration;
 mod config;
 mod control;
 mod dbus;
@@ -30,18 +31,27 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
+use std::time::{Duration, Instant};
 
 const DEFAULT_STATE_DIR: &str = "/var/lib/framewidged";
 
+/// No new try after this long, for the fans and for the limit. Short, because
+/// systemd ends ExecStopPost after 90 s and a call that hangs takes 30 s.
+const RESTORE_RETRY: Duration = Duration::from_secs(5);
+const RESTORE_PAUSE: Duration = Duration::from_secs(1);
+
 const USAGE: &str = "usage: framewidged [--session] [--state-dir DIR] [--framework-tool PATH]
                    [--legacy-config FILE] [--sysfs DIR]
-       framewidged --restore-fan   hand the fans back to the EC and exit
+       framewidged --restore-fan   hand the fans back to the EC, write the
+                                   charge limit set and exit
        framewidged --version
 
   --session   serve on the session bus without polkit (tests, development)";
 
 pub struct App {
     pub tool: tool::Tool,
+    pub full_charge: battery::FullCharge,
+    pub calibration: calibration::Board,
     sysfs: sysfs::Sysfs,
     history: Mutex<telemetry::History>,
     config: RwLock<Config>,
@@ -142,21 +152,15 @@ fn main() -> ExitCode {
 
     let tool = tool::Tool::locate(args.framework_tool);
 
-    // Run by systemd after the service stopped or crashed (ExecStopPost),
-    // so a fan never stays at a fixed duty without its loop.
+    let store = Store::new(&args.state_dir);
     if args.restore_fan {
-        return match tool.auto_fan() {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                eprintln!("<3>{e}");
-                ExitCode::FAILURE
-            }
-        };
+        return restore(&tool, &store);
     }
 
-    let store = Store::new(&args.state_dir);
     let app = Arc::new(App {
         tool,
+        full_charge: battery::FullCharge::default(),
+        calibration: calibration::Board::default(),
         sysfs: sysfs::Sysfs::new(&args.sysfs),
         history: Mutex::new(telemetry::History::default()),
         config: RwLock::new(store.load(&args.legacy_config)),
@@ -205,6 +209,43 @@ fn main() -> ExitCode {
     }
     control::run(&app);
     ExitCode::SUCCESS
+}
+
+/// Run by systemd after the service stopped or crashed (ExecStopPost), so a
+/// fan never stays at a fixed duty without its loop, nor the charge limit
+/// lifted by a full charge. The fans come first; one failing does not keep
+/// the other from being tried.
+fn restore(tool: &tool::Tool, store: &Store) -> ExitCode {
+    if !tool.present() {
+        eprintln!("<3>framework_tool not found");
+        return ExitCode::FAILURE;
+    }
+
+    let fan = insist(|| tool.auto_fan());
+    let limit = match store.saved() {
+        Some(cfg) => insist(|| battery::restore_limit(tool, &cfg.battery)),
+        None => Ok(()),
+    };
+
+    let mut code = ExitCode::SUCCESS;
+    for e in [fan, limit].into_iter().filter_map(Result::err) {
+        eprintln!("<3>{e}");
+        code = ExitCode::FAILURE;
+    }
+    code
+}
+
+/// Repeats `write` until it succeeds: the EC may be busy, and after
+/// ExecStopPost nobody tries again.
+fn insist(write: impl Fn() -> Result<(), String>) -> Result<(), String> {
+    let start = Instant::now();
+    loop {
+        let result = write();
+        if result.is_ok() || start.elapsed() >= RESTORE_RETRY {
+            return result;
+        }
+        thread::sleep(RESTORE_PAUSE);
+    }
 }
 
 /// `Ok(None)`: answered (--version, --help), nothing to run.

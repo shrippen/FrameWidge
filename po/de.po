@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-09 18:46+0100\n"
+"POT-Creation-Date: 2026-12-22 17:10+0000\n"
 "Language-Team: German\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -28,8 +28,8 @@ msgid "Up to:"
 msgstr "Bis:"
 
 msgid ""
-"Band color (defaults follow the system color scheme; picking one here sets a "
-"fixed custom color)"
+"Band color (defaults follow the system color scheme; picking one here sets a"
+" fixed custom color)"
 msgstr ""
 "Farbe des Bereichs (Standard folgt dem Farbschema des Systems; eine Auswahl "
 "hier setzt eine feste eigene Farbe)"
@@ -79,6 +79,28 @@ msgstr "Akkueinstellungen werden geladen …"
 msgid "Charge Limit"
 msgstr "Ladelimit"
 
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "Charge full once"
+msgstr "Einmal voll laden"
+
+msgid ""
+"Charging to 100%, then back to %1%. Unplugging or waking up from sleep ends "
+"it."
+msgstr ""
+"Lädt bis 100 %, danach gilt wieder %1 %. Abziehen oder Aufwachen aus dem "
+"Ruhezustand beendet es."
+
+msgid "Connect the charger first."
+msgstr "Schließe zuerst das Netzteil an."
+
+msgid "The battery is full."
+msgstr "Der Akku ist voll."
+
+msgid "Then back to %1%."
+msgstr "Danach gilt wieder %1 %."
+
 msgid "Charge Rate Limit"
 msgstr "Ladegeschwindigkeit begrenzen"
 
@@ -100,33 +122,27 @@ msgstr "Leeren"
 msgid "Fan Calibration"
 msgstr "Lüfterkalibrierung"
 
+msgid "The service stopped it."
+msgstr "Der Dienst hat abgebrochen."
+
 msgid ""
-"Calibrate to enable accurate RPM overlay.\n"
-"This takes about a minute and will spin the fan at different speeds.\n"
-"Your current fan settings will be restored after calibration."
+"Measures how fast the fans turn at which duty; the Fan tab then shows the speed beside the duty.\n"
+"It takes up to a minute and gets loud. After it, or when you close this, your fan settings apply again."
 msgstr ""
-"Kalibrieren, damit die Drehzahlanzeige stimmt.\n"
-"Das dauert etwa eine Minute und lässt den Lüfter verschieden schnell "
-"laufen.\n"
-"Deine aktuellen Lüftereinstellungen werden danach wiederhergestellt."
+"Misst, wie schnell die Lüfter bei welcher Leistung drehen; die Seite Lüfter zeigt die Drehzahl dann neben der Leistung.\n"
+"Das dauert bis zu einer Minute und wird laut. Danach, oder wenn du dieses Fenster schließt, gelten wieder deine Einstellungen."
 
-msgid "Cancel"
-msgstr "Abbrechen"
-
-msgid "Start Calibration"
-msgstr "Kalibrierung starten"
-
-msgid "Starting calibration..."
-msgstr "Kalibrierung startet …"
+msgid "Not measured: %1"
+msgstr "Nicht gemessen: %1"
 
 msgid "Testing %1% duty..."
 msgstr "Teste %1 % Leistung …"
 
-msgid "Saving calibration..."
-msgstr "Kalibrierung wird gespeichert …"
+msgid "Starting calibration..."
+msgstr "Kalibrierung startet …"
 
-msgid "Done!"
-msgstr "Fertig!"
+msgid "Start Calibration"
+msgstr "Kalibrierung starten"
 
 msgid "Style:"
 msgstr "Stil:"
@@ -142,6 +158,42 @@ msgstr "Kante Light"
 
 msgid "Poll interval (ms):"
 msgstr "Abfrageintervall (ms):"
+
+msgid "Heat warning:"
+msgstr "Hitzewarnung:"
+
+msgid "Notify me when the CPU stays hot"
+msgstr "Benachrichtigen, wenn die CPU heiß bleibt"
+
+msgid ""
+"Reads the temperature every 10 seconds, also while the popup is closed."
+msgstr "Liest die Temperatur alle 10 Sekunden, auch bei geschlossenem Popup."
+
+msgid "Above:"
+msgstr "Über:"
+
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgid "For longer than:"
+msgstr "Länger als:"
+
+msgid "%1 s"
+msgstr "%1 s"
+
+msgid "Updates:"
+msgstr "Aktualisierungen:"
+
+msgid "Tell me about new versions"
+msgstr "Neue Versionen melden"
+
+msgid ""
+"Asks shrippen.github.io at most once a day for the newest version. Nothing "
+"about you or your laptop is sent, nothing is installed."
+msgstr ""
+"Fragt höchstens einmal am Tag bei shrippen.github.io nach der neuesten "
+"Version. Über dich und deinen Laptop wird nichts gesendet, installiert wird "
+"nichts."
 
 msgid "Tray display:"
 msgstr "Anzeige im Systemabschnitt:"
@@ -165,11 +217,11 @@ msgid "Also show the icon"
 msgstr "Symbol zusätzlich anzeigen"
 
 msgid ""
-"Shows the plain chip icon together with the data value above, instead of the "
-"number filling the whole tray slot by itself."
+"Shows the plain chip icon together with the data value above, instead of the"
+" number filling the whole tray slot by itself."
 msgstr ""
-"Zeigt das Chip-Symbol zusammen mit dem Messwert darüber, statt dass die Zahl "
-"allein den ganzen Platz im Systemabschnitt füllt."
+"Zeigt das Chip-Symbol zusammen mit dem Messwert darüber, statt dass die Zahl"
+" allein den ganzen Platz im Systemabschnitt füllt."
 
 msgid "Overlay size:"
 msgstr "Größe der Einblendung:"
@@ -178,13 +230,14 @@ msgid "%1 %"
 msgstr "%1 %"
 
 msgid ""
-"Scales the data value shown on the tray icon, in percent of its default size."
+"Scales the data value shown on the tray icon, in percent of its default "
+"size."
 msgstr ""
 "Skaliert den Messwert auf dem Symbol im Systemabschnitt, in Prozent der "
 "Standardgröße."
 
-msgid "Overlay text colors by value"
-msgstr "Textfarben der Einblendung nach Wert"
+msgid "Colors by value"
+msgstr "Farben nach Wert"
 
 msgid "CPU temperature"
 msgstr "CPU-Temperatur"
@@ -194,6 +247,9 @@ msgstr "Lüfterdrehzahl"
 
 msgid "Battery charge"
 msgstr "Akkuladung"
+
+msgid "Setting not saved: %1"
+msgstr "Einstellung nicht gespeichert: %1"
 
 msgid "Service version:"
 msgstr "Dienstversion:"
@@ -232,8 +288,8 @@ msgid ""
 "Keeps the tray readout live with the popup closed. Off by default because "
 "the service logs every request to the journal."
 msgstr ""
-"Hält die Anzeige im Systemabschnitt aktuell, auch wenn das Popup geschlossen "
-"ist. Standardmäßig aus, weil der Dienst jede Anfrage ins Journal schreibt."
+"Hält die Anzeige im Systemabschnitt aktuell, auch wenn das Popup geschlossen"
+" ist. Standardmäßig aus, weil der Dienst jede Anfrage ins Journal schreibt."
 
 msgid "Service Logs"
 msgstr "Dienstprotokoll"
@@ -301,14 +357,17 @@ msgstr "Manuell"
 msgid "Curve"
 msgstr "Kurve"
 
-msgid "All"
-msgstr "Alle"
-
 msgid "Duty:"
 msgstr "Leistung:"
 
-msgid "%1 °C"
-msgstr "%1 °C"
+msgid "%1% ≈ %2 RPM"
+msgstr "%1 % ≈ %2 U/min"
+
+msgid "Measure speeds again…"
+msgstr "Drehzahlen neu messen …"
+
+msgid "Measure speeds…"
+msgstr "Drehzahlen messen …"
 
 msgid "Hysteresis (°C):"
 msgstr "Hysterese (°C):"
@@ -321,9 +380,6 @@ msgstr "Absenkrate:"
 
 msgid "Poll (ms):"
 msgstr "Abfrage (ms):"
-
-msgid "Sensors:"
-msgstr "Sensoren:"
 
 msgid "Preset:"
 msgstr "Vorlage:"
@@ -372,8 +428,14 @@ msgid ""
 "The service switches to this preset when the laptop is plugged in or "
 "unplugged, also while the widget is closed."
 msgstr ""
-"Der Dienst wechselt zu diesem Preset, wenn der Laptop ans Netz geht oder vom "
-"Netz getrennt wird, auch bei geschlossenem Widget."
+"Der Dienst wechselt zu diesem Preset, wenn der Laptop ans Netz geht oder vom"
+" Netz getrennt wird, auch bei geschlossenem Widget."
+
+msgid "All"
+msgstr "Alle"
+
+msgid "Own settings for this fan"
+msgstr "Eigene Einstellungen für diesen Lüfter"
 
 msgid "CPU temperature: %1 °C"
 msgstr "CPU-Temperatur: %1 °C"
@@ -393,20 +455,20 @@ msgstr "Energie"
 msgid "Battery"
 msgstr "Akku"
 
-msgid "Service offline"
-msgstr "Dienst offline"
+msgid "Dismiss"
+msgstr "Ausblenden"
 
-msgid "Service out of date"
-msgstr "Dienst veraltet"
+msgid "FrameWidge %1 is available."
+msgstr "FrameWidge %1 ist verfügbar."
 
-msgid "framework_tool not found"
-msgstr "framework_tool nicht gefunden"
+msgid "What's new"
+msgstr "Neuerungen"
 
-msgid "Battery: %1%"
-msgstr "Akku: %1 %"
+msgid "Copy"
+msgstr "Kopieren"
 
-msgid "Connected"
-msgstr "Verbunden"
+msgid "Copied"
+msgstr "Kopiert"
 
 msgid "Service Not Reachable"
 msgstr "Dienst nicht erreichbar"
@@ -424,8 +486,7 @@ msgid ""
 msgstr ""
 "Der FrameWidge-Dienst (framewidged) läuft nicht oder ist nicht installiert.\n"
 "\n"
-"Installiere ihn mit dem Befehl unten oder starte ihn, falls er schon "
-"installiert ist."
+"Installiere ihn mit dem Befehl unten oder starte ihn, falls er schon installiert ist."
 
 msgid ""
 "The installed service (framewidged %1) is older than this widget.\n"
@@ -448,12 +509,6 @@ msgstr "Aktualisieren:"
 
 msgid "Install:"
 msgstr "Installieren:"
-
-msgid "Copy"
-msgstr "Kopieren"
-
-msgid "Copied"
-msgstr "Kopiert"
 
 msgid "Already installed? Start the service:"
 msgstr "Schon installiert? Dienst starten:"
@@ -486,6 +541,9 @@ msgstr ""
 "Applet. Es setzt die Energievorgabe der CPU und das Plattformprofil der "
 "Firmware."
 
+msgid "Sensors:"
+msgstr "Sensoren:"
+
 msgid "Sensor temperature chart, no data yet"
 msgstr "Temperaturverlauf der Sensoren, noch keine Daten"
 
@@ -498,6 +556,49 @@ msgstr "Warte auf Sensordaten …"
 msgid "Window:"
 msgstr "Zeitraum:"
 
+msgid "no reply from the service"
+msgstr "keine Antwort vom Dienst"
+
+msgid "Framework laptop is hot"
+msgstr "Framework-Laptop ist heiß"
+
+msgid ""
+"The CPU has been above %1 °C for %2 seconds, now %3 °C. Check the fan curve "
+"and the vents."
+msgstr ""
+"Die CPU ist seit %2 Sekunden über %1 °C, jetzt %3 °C. Prüfe die Lüfterkurve "
+"und die Lüftungsschlitze."
+
+msgid "Service offline"
+msgstr "Dienst offline"
+
+msgid "Service out of date"
+msgstr "Dienst veraltet"
+
+msgid "framework_tool not found"
+msgstr "framework_tool nicht gefunden"
+
+msgid "Battery: %1%"
+msgstr "Akku: %1 %"
+
+msgid "Connected"
+msgstr "Verbunden"
+
+#~ msgid ""
+#~ "Calibrate to enable accurate RPM overlay.\n"
+#~ "This takes about a minute and will spin the fan at different speeds.\n"
+#~ "Your current fan settings will be restored after calibration."
+#~ msgstr ""
+#~ "Kalibrieren, damit die Drehzahlanzeige stimmt.\n"
+#~ "Das dauert etwa eine Minute und lässt den Lüfter verschieden schnell laufen.\n"
+#~ "Deine aktuellen Lüftereinstellungen werden danach wiederhergestellt."
+
+#~ msgid "Saving calibration..."
+#~ msgstr "Kalibrierung wird gespeichert …"
+
+#~ msgid "Done!"
+#~ msgstr "Fertig!"
+
 #~ msgid "Service port:"
 #~ msgstr "Port des Dienstes:"
 
@@ -506,8 +607,8 @@ msgstr "Zeitraum:"
 #~ "Versuche Port %1. Falls er anders ist, in den Widget-Einstellungen ändern."
 
 #~ msgid ""
-#~ "Whether the laptop is running on AC power or battery. Power profiles "
-#~ "below can be configured separately for each."
+#~ "Whether the laptop is running on AC power or battery. Power profiles below "
+#~ "can be configured separately for each."
 #~ msgstr ""
 #~ "Ob der Laptop am Netzteil oder am Akku läuft. Die Energieprofile unten "
 #~ "lassen sich für beides getrennt einstellen."
@@ -516,9 +617,9 @@ msgstr "Zeitraum:"
 #~ msgstr "TDP:"
 
 #~ msgid ""
-#~ "Thermal Design Power: the sustained power budget the CPU is allowed to "
-#~ "draw. Lower means cooler and quieter but less performance; higher means "
-#~ "the opposite."
+#~ "Thermal Design Power: the sustained power budget the CPU is allowed to draw."
+#~ " Lower means cooler and quieter but less performance; higher means the "
+#~ "opposite."
 #~ msgstr ""
 #~ "Thermal Design Power: die Leistung, die die CPU dauerhaft aufnehmen darf. "
 #~ "Weniger heißt kühler und leiser, aber langsamer; mehr heißt das Gegenteil."
@@ -530,25 +631,24 @@ msgstr "Zeitraum:"
 #~ msgstr "EPP:"
 
 #~ msgid ""
-#~ "Energy Performance Preference: biases the CPU scheduler toward power "
-#~ "savings or performance within the current frequency/TDP limits, without "
-#~ "changing them."
+#~ "Energy Performance Preference: biases the CPU scheduler toward power savings"
+#~ " or performance within the current frequency/TDP limits, without changing "
+#~ "them."
 #~ msgstr ""
 #~ "Energy Performance Preference: gewichtet die CPU-Steuerung innerhalb der "
-#~ "aktuellen Frequenz- und TDP-Grenzen in Richtung Energiesparen oder "
-#~ "Leistung, ohne diese Grenzen zu ändern."
+#~ "aktuellen Frequenz- und TDP-Grenzen in Richtung Energiesparen oder Leistung,"
+#~ " ohne diese Grenzen zu ändern."
 
 #~ msgid "Governor:"
 #~ msgstr "Governor:"
 
 #~ msgid ""
-#~ "The kernel's CPU frequency governor - the policy deciding how quickly "
-#~ "clock speed ramps up and down in response to load (e.g. schedutil, "
-#~ "performance, powersave)."
-#~ msgstr ""
-#~ "Der CPU-Frequenz-Governor des Kernels: die Regel, wie schnell der Takt "
-#~ "bei Last steigt und wieder fällt (z. B. schedutil, performance, "
+#~ "The kernel's CPU frequency governor - the policy deciding how quickly clock "
+#~ "speed ramps up and down in response to load (e.g. schedutil, performance, "
 #~ "powersave)."
+#~ msgstr ""
+#~ "Der CPU-Frequenz-Governor des Kernels: die Regel, wie schnell der Takt bei "
+#~ "Last steigt und wieder fällt (z. B. schedutil, performance, powersave)."
 
 #~ msgid "Frequency:"
 #~ msgstr "Frequenz:"

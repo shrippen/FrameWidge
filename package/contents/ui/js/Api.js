@@ -94,3 +94,24 @@ function thermalHistorySince(sinceMs, callback) {
 function setPowerProfile(profile, callback) {
     call("SetPowerProfile", [profile], callback);
 }
+
+// Lifts the charge limit until the battery is full, once. Only where
+// Power().battery has full_charge: services before 1.5 lack it.
+function startFullCharge(callback) {
+    call("StartFullCharge", [], callback);
+}
+
+function cancelFullCharge(callback) {
+    call("CancelFullCharge", [], callback);
+}
+
+// Health().api from which the service measures the fans.
+var CALIBRATION_API = 3;
+
+function startCalibration(callback) {
+    call("StartCalibration", [], callback);
+}
+
+function cancelCalibration(callback) {
+    call("CancelCalibration", [], callback);
+}

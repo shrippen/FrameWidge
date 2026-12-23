@@ -15,7 +15,8 @@ running as root does the work on the hardware; the widget only talks to that ser
 |---|---|
 | `service/src/dbus.rs` | The service's interface for the widget, on the system bus. The schema is described in `DESIGN.md`. |
 | `service/src/control.rs` | The one control loop: steps fans, charge settings and history, each at its interval. |
-| `service/src/fan.rs`, `battery.rs` | The rules: fan curve with hysteresis, keeping the charge limit. |
+| `service/src/fan.rs`, `battery.rs` | The rules: fan curve with hysteresis, keeping the charge limit and lifting it for one full charge. |
+| `service/src/calibration.rs` | Measuring the speed of each fan per duty: what D-Bus and the loop share about it, and its steps. |
 | `service/src/telemetry.rs` | The recent history for the graph. |
 | `service/src/config.rs` | The settings on disk and their defaults, in the schema the widget reads and writes. |
 | `service/src/sensors.rs` | One set of sensor names and readings, whichever driver produced them. A shared vocabulary, not a layer; the setting types of `config.rs` are shared the same way. |
@@ -23,8 +24,8 @@ running as root does the work on the hardware; the widget only talks to that ser
 | `service/src/profiles.rs`, `system.rs` | The system's power profile through its own daemon; host facts and the service log. |
 | `service/src/main.rs`, `service/data/` | Start and wiring of the service; its systemd unit, D-Bus policy and polkit action. |
 | `package/contents/ui/js/Api.js` | The widget's only way to the service. |
-| `package/contents/ui/js/` (other files) | Pure logic without QML: colour bands, curve coordinates, shaping the history for the chart. |
-| `package/contents/ui/*.qml` | The widget: the panel item, the popup with its pages (fan, sensors, battery, power), the settings pages, the curve editor. |
+| `package/contents/ui/js/` (other files) | Pure logic without QML: the shown temperature and fan speed, when to warn about heat, colour bands, curve coordinates, shaping the history for the chart. |
+| `package/contents/ui/*.qml` | The widget: the panel item, the popup with its pages (fan, sensors, battery, power), the settings pages, the curve editor; `ServiceConfig.qml` holds the service's settings for the pages and why a change failed, `UpdateCheck.qml` asks the website for a new version once a day (the only network access), `TempWarning.qml` sends the heat notification. |
 | `package/contents/ui/Kante/`, `KantePlasma/` | Synced copies of the design system. Never edited here. |
 | `package/contents/config/`, `package/metadata.json` | The widget's own settings and its description for Plasma. |
 | `tests/`, `service/tests/` | QML unit tests against a stand-in service, smoke tests; tests of the service. |
@@ -44,8 +45,10 @@ running as root does the work on the hardware; the widget only talks to that ser
                                   answers the widget    the one loop, on a timer
                                    │        │              │      │       │
                                    │        ▼              ▼      │       ▼
-                                   │   config (settings, presets) │   fan, battery
-                                   │   telemetry (history)        │   (the rules)
+                                   │   config (settings, presets) │   fan, battery,
+                                   │   telemetry (history)        │   calibration (the rules)
+                                   │   battery (full charge: on)  │
+                                   │   calibration (start, stop)  │
                                    │ reads                  reads │       │ write fan
                                    ▼                              ▼       ▼ duty, charge
                   drivers: sysfs (kernel), tool + parse (framework_tool),
@@ -63,17 +66,22 @@ running as root does the work on the hardware; the widget only talks to that ser
   service's numbers.
 - In the service only the drivers know `framework_tool`, its output and sysfs paths.
   The rules read the names and readings of `sensors.rs` and write through the functions
-  of the `tool` driver.
+  of the `tool` driver. `battery.rs` also takes the battery's state and the time since
+  boot from `sysfs`: a full charge ends by them.
 - The service has two ways in: `dbus.rs` when the widget asks, `control.rs` on its
-  timer. Neither calls the other; they meet in the settings and the history.
+  timer. Neither calls the other; they meet in the settings, the history,
+  the full charge (`battery.rs`) and the calibration (`calibration.rs`), which one starts
+  and the other carries out and ends.
 - `dbus.rs` decides nothing. It reads and changes settings through `config`, takes the
-  history from `telemetry`, and for an answer reads a driver directly (temperatures,
+  history from `telemetry`, starts and cancels a full charge and a calibration, and for an answer reads a driver directly (temperatures,
   battery, versions, profile, host). Of the drivers it writes only the power profile.
 - `control.rs` reads the settings and the power source each tick, the temperatures
   only when a due step needs them; it hands the readings to the rules and the history,
   and switches the preset in the settings when the power source changes.
-- Fans and charging are written by the rules alone. One exception: when the service
-  stops, `main.rs` hands the fans back to the embedded controller.
+- Fans and charging are written by the rules alone; while a calibration runs, `control.rs`
+  steps it in place of `fan.rs`, which gets the fans back. One exception: when the service
+  stops, `main.rs` hands the fans back to the embedded controller and has `battery.rs` write
+  the limit once more.
 - Logic of the widget that needs no QML lives in `js/` and has tests; a page holds
   layout and wiring.
 - A thing shown in both styles (system, Kante) has its texts, commands and rules once;
@@ -98,19 +106,16 @@ running as root does the work on the hardware; the widget only talks to that ser
 
 ## Known deviations
 
-- The calibration dialog and the per-fan tabs are in the code but reach nothing; the
-  service reports a field it never fills (`AUDIT.md`, finding 1).
-- The curve editor computes the curve beyond its last point differently from the service
-  (`AUDIT.md`, finding 2).
-- A sensor's colour is chosen in two pages by different rules (`AUDIT.md`, finding 3).
-- The "service unreachable" hint exists once per style with the same texts and commands
-  (`AUDIT.md`, finding 4).
-- Colour bands and theme colours stand several times; the popup's header uses its own
-  limits (`AUDIT.md`, finding 6).
+- The service reports a field it never fills (`dgpu` in `system.rs`; `AUDIT.md`, finding 1).
+- In the Kante styles the fan curve and its markers run flat beyond the outer points, not to
+  the service's end points: `KanteCurveEditor` has no setting for it yet (`AUDIT.md`,
+  finding 2, fixed for the System style).
+- The default colour bands stand in `ColorGrading.js` and in `main.xml`, and `BandEditor.qml`
+  resolves theme colours itself (`AUDIT.md`, finding 6).
 - The fan page has four tasks and holds logic that belongs in `js/`
   (`AUDIT.md`, finding 7).
 - Two more pages hold logic without QML: the sensors page shapes the history and picks
   the axis steps, the curve editor places captions and keeps points in order
   (not in `AUDIT.md`).
-- The defaults stand in the service, in the widget and in the test stand-in, which
-  already differs (`AUDIT.md`, finding 8).
+- Numbers of the old defaults remain in the widget as stand-ins for fields missing in
+  presets of version 1.2, moved to the service once (`FanPage.qml`, `migrateLocalPresets`).

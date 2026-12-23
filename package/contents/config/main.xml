@@ -30,7 +30,7 @@
             <default>100</default>
         </entry>
         <!--
-            Value->color bands for the overlay text, per display mode, stored
+            Value->color bands for the overlay text (temp: the dots too), per display mode, stored
             as a JSON string for the same reason as fanCurvePresetsJson below
             (kcfg has no list-of-objects type). Schema:
             { "temp|rpm|soc": [ { "upTo": <number|null>, "color": <token|#rrggbb> }, ... ] }
@@ -41,7 +41,7 @@
             ColorGrading.defaultOverlayBands().
         -->
         <entry name="compactOverlayBands" type="String">
-            <label>JSON-encoded value-to-color bands for the tray overlay text, per display mode</label>
+            <label>JSON-encoded value-to-color bands for the tray text and the temperature dots, per display mode</label>
             <default>{"temp":[{"upTo":60,"color":"positive"},{"upTo":80,"color":"neutral"},{"upTo":null,"color":"negative"}],"rpm":[{"upTo":2500,"color":"positive"},{"upTo":4000,"color":"neutral"},{"upTo":null,"color":"negative"}],"soc":[{"upTo":20,"color":"negative"},{"upTo":50,"color":"neutral"},{"upTo":null,"color":"positive"}]}</default>
         </entry>
         <!--
@@ -53,6 +53,28 @@
         <entry name="debugBackgroundPolling" type="Bool">
             <label>Keep polling the service while the popup is closed (debug)</label>
             <default>false</default>
+        </entry>
+        <!-- Look for a new version once a day (UpdateCheck.qml); not in the KDE Store package. -->
+        <entry name="updateCheck" type="Bool">
+            <label>Tell about new versions of FrameWidge</label>
+            <default>true</default>
+        </entry>
+        <entry name="updateMemory" type="String">
+            <label>Last answer of the look for new versions and the dismissed one (JSON)</label>
+            <default></default>
+        </entry>
+        <!-- Notification when the CPU stays above tempAlertC for tempAlertSeconds. -->
+        <entry name="tempAlert" type="Bool">
+            <label>Warn when the CPU stays hot; keeps polling with the popup closed</label>
+            <default>false</default>
+        </entry>
+        <entry name="tempAlertC" type="Int">
+            <label>Temperature in °C above which the warning counts</label>
+            <default>95</default>
+        </entry>
+        <entry name="tempAlertSeconds" type="Int">
+            <label>Seconds above it until the warning</label>
+            <default>60</default>
         </entry>
     </group>
 

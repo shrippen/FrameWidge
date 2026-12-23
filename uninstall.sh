@@ -7,7 +7,7 @@ info()  { echo -e "\033[1;34m[INFO]\033[0m  $*"; }
 ok()    { echo -e "\033[1;32m[OK]\033[0m    $*"; }
 warn()  { echo -e "\033[1;33m[WARN]\033[0m  $*"; }
 
-info "Removing Framework Control plasmoid..."
+info "Removing the FrameWidge plasmoid..."
 
 if kpackagetool6 -t Plasma/Applet -s "$PLASMOID_ID" >/dev/null 2>&1; then
     kpackagetool6 -t Plasma/Applet -r "$PLASMOID_ID"

@@ -14,7 +14,9 @@ Item {
     property var configData: null
     property var thermalData: null
     property bool expanded: false
-
+    // The mock's sensors.
+    readonly property string apu: "cpu@4c"
+    readonly property string board: "local_f75303@4d"
 
     Component { id: sensorsPageComponent; UI.SensorsPage {} }
 
@@ -79,11 +81,11 @@ Item {
 
         function test_fetchHistory_populatesSeriesFromMockBackend() {
             if (!root.mockRunning) skip("mock backend not running; run via tests/run_unit_tests.sh");
-            sensorsPage.selectedSensors = ["CPU", "GPU"];
+            sensorsPage.selectedSensors = [root.apu, root.board];
             sensorsPage.windowSeconds = 3600;
             sensorsPage.fetchHistory();
             tryVerify(function() { return Object.keys(sensorsPage.series).length > 0; }, 2000);
-            verify(sensorsPage.series.CPU.length > 0);
+            verify(sensorsPage.series[root.apu].length > 0);
         }
 
         function test_windowSlider_debouncesRapidMovesIntoOneFetch() {
@@ -123,19 +125,19 @@ Item {
         // history is ~170 KB at 30 min, parsed in plasmashell every 2 s.
         function test_fetchHistory_asksOnlyForNewSamples() {
             if (!root.mockRunning) skip("mock backend not running; run via tests/run_unit_tests.sh");
-            sensorsPage.selectedSensors = ["CPU", "GPU"];
+            sensorsPage.selectedSensors = [root.apu, root.board];
             sensorsPage.windowSeconds = 3600;
             sensorsPage.fetchHistory();
-            tryVerify(function() { return sensorsPage.series.CPU && sensorsPage.series.CPU.length >= 3; }, 2000);
+            tryVerify(function() { return sensorsPage.series[root.apu] && sensorsPage.series[root.apu].length >= 3; }, 2000);
             wait(50); // the mock's newest sample is "now"; let fetches in flight land
-            var cpu = sensorsPage.series.CPU;
+            var cpu = sensorsPage.series[root.apu];
             var newest = sensorsPage.samples[sensorsPage.samples.length - 1].ts_ms;
             sensorsPage.fetchHistory();
-            tryVerify(function() { return sensorsPage.series.CPU.length > cpu.length; }, 2000);
+            tryVerify(function() { return sensorsPage.series[root.apu].length > cpu.length; }, 2000);
 
             var asked = requests("ThermalHistorySince");
             compare(asked[asked.length - 1].args[0], newest, "asks from the newest sample on");
-            var times = sensorsPage.series.CPU.map(function(p) { return p[0]; });
+            var times = sensorsPage.series[root.apu].map(function(p) { return p[0]; });
             for (var i = 1; i < times.length; i++) {
                 verify(times[i] > times[i - 1], "no sample twice");
             }
@@ -155,11 +157,11 @@ Item {
             sensorsPage.windowSeconds = 5;
             sensorsPage.scheduleFetch();
             wait(400);
-            compare(sensorsPage.series.CPU.length, 1, "5 s window: only the newest sample");
+            compare(sensorsPage.series[root.apu].length, 1, "5 s window: only the newest sample");
 
             sensorsPage.windowSeconds = 3600;
             sensorsPage.scheduleFetch();
-            tryVerify(function() { return sensorsPage.series.CPU.length === 3; }, 2000,
+            tryVerify(function() { return sensorsPage.series[root.apu].length === 3; }, 2000,
                       "the older samples come back");
         }
 
@@ -176,13 +178,13 @@ Item {
         // not wait an hour for the clock to pass the old ones.
         function test_clockSetBack_dropsHeldFutureSamples() {
             if (!root.mockRunning) skip("mock backend not running; run via tests/run_unit_tests.sh");
-            sensorsPage.selectedSensors = ["CPU", "GPU"];
+            sensorsPage.selectedSensors = [root.apu, root.board];
             sensorsPage.windowSeconds = 3600;
             fetchAndSettle(sensorsPage.scheduleFetch);
-            sensorsPage.samples = [{ ts_ms: Date.now() + 3600000, temps: { CPU: 99, GPU: 99 } }];
+            sensorsPage.samples = [{ ts_ms: Date.now() + 3600000, temps: ({ "cpu@4c": 99 }) }];
 
             fetchAndSettle(sensorsPage.fetchHistory);
-            compare(sensorsPage.series.CPU.map(function(p) { return p[1]; }), [50, 55, 60],
+            compare(sensorsPage.series[root.apu].map(function(p) { return p[1]; }), [50, 55, 60],
                     "the current readings, not the one an hour ahead");
         }
 
@@ -191,11 +193,11 @@ Item {
             var added = false;
             MockBus.call("AddFutureSample", function() { added = true; });
             tryVerify(function() { return added; }, 2000);
-            sensorsPage.selectedSensors = ["CPU", "GPU"];
+            sensorsPage.selectedSensors = [root.apu, root.board];
             sensorsPage.windowSeconds = 3600;
             fetchAndSettle(sensorsPage.scheduleFetch);
 
-            compare(sensorsPage.series.CPU.map(function(p) { return p[1]; }), [50, 55, 60],
+            compare(sensorsPage.series[root.apu].map(function(p) { return p[1]; }), [50, 55, 60],
                     "the current readings, not the one an hour ahead");
         }
     }

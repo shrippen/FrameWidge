@@ -8,7 +8,7 @@ import "js/CurveMath.js" as CurveMath
 Item {
     id: curveEditor
 
-    property var points: [[40, 0], [60, 40], [75, 80], [85, 100]]
+    property var points: []
     // Current readings feeding this curve, one entry per selected sensor:
     // [{label, temp, color}]. `color` "" falls back to the theme's neutral
     // color. Set by FanPage from its enabled sensors' live thermal data -
@@ -55,24 +55,6 @@ Item {
 
     function xToTemp(x) {
         return CurveMath.xToTemp(x, width, padLeft, padRight, tempMin, tempMax);
-    }
-
-    // Linear interpolation between curve points, matching how the backend's
-    // curve controller derives duty from temperature - so the live marker
-    // shows the *actual* duty this curve would command right now.
-    function interpolatedDutyAt(temp) {
-        if (points.length === 0) return 0;
-        if (temp <= points[0][0]) return points[0][1];
-        if (temp >= points[points.length - 1][0]) return points[points.length - 1][1];
-        for (var i = 1; i < points.length; i++) {
-            if (temp <= points[i][0]) {
-                var prev = points[i - 1], cur = points[i];
-                var span = cur[0] - prev[0];
-                var t = span > 0 ? (temp - prev[0]) / span : 0;
-                return prev[1] + t * (cur[1] - prev[1]);
-            }
-        }
-        return points[points.length - 1][1];
     }
 
     // Left edge of a marker caption at (cx, cy): right of the guide, or
@@ -205,18 +187,17 @@ Item {
                 ctx.fillText(d2 + "%", padLeft - 4, dutyToY(d2) + 4);
             }
 
-            // Curve line
-            if (points.length > 0) {
-                ctx.strokeStyle = Kirigami.Theme.highlightColor;
-                ctx.lineWidth = 2;
-                ctx.lineJoin = "round";
-                ctx.beginPath();
-                ctx.moveTo(tempToX(points[0][0]), dutyToY(points[0][1]));
-                for (var i = 1; i < points.length; i++) {
-                    ctx.lineTo(tempToX(points[i][0]), dutyToY(points[i][1]));
-                }
-                ctx.stroke();
+            // Curve line, with the ends the service adds (0 % at 0 °C, 100 % at 100 °C)
+            var curve = CurveMath.framed(points);
+            ctx.strokeStyle = Kirigami.Theme.highlightColor;
+            ctx.lineWidth = 2;
+            ctx.lineJoin = "round";
+            ctx.beginPath();
+            ctx.moveTo(tempToX(curve[0][0]), dutyToY(curve[0][1]));
+            for (var i = 1; i < curve.length; i++) {
+                ctx.lineTo(tempToX(curve[i][0]), dutyToY(curve[i][1]));
             }
+            ctx.stroke();
 
             // Live readings: a dashed guide at each selected sensor's current
             // temperature and a marker at the duty this curve would command
@@ -227,7 +208,7 @@ Item {
                 if (marker.temp < tempMin || marker.temp > tempMax) continue;
                 var markerColor = marker.color || Kirigami.Theme.neutralTextColor;
                 var lx = tempToX(marker.temp);
-                var ly = dutyToY(interpolatedDutyAt(marker.temp));
+                var ly = dutyToY(CurveMath.dutyAt(marker.temp, points));
 
                 ctx.save();
                 ctx.strokeStyle = markerColor;
@@ -278,7 +259,7 @@ Item {
                 }
 
                 var cx = tempToX(cm.temp);
-                var cy = dutyToY(interpolatedDutyAt(cm.temp));
+                var cy = dutyToY(CurveMath.dutyAt(cm.temp, points));
                 var label = (cm.label ? cm.label + " " : "") + Math.round(cm.temp) + "°";
                 var labelX = captionX(cx, cy, ctx.measureText(label).width);
                 ctx.textBaseline = cy - padTop < 14 ? "top" : "bottom";

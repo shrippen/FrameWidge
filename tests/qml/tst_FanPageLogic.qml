@@ -17,6 +17,11 @@ Item {
     property real cpuTemp: 42
     property int fanRpm: 2000
 
+    property int serviceApi: 3
+    property bool expanded: true
+    property int loads: 0
+    function loadConfig() { loads++; }
+
     property var savedPatches: []
 
     // Plasma injects i18n(); real label texts give the layout real widths.
@@ -89,6 +94,12 @@ Item {
             // Simulate another tab (or the web UI) changing the mode meanwhile.
             root.configData = { fan: { mode: "disabled" } };
             compare(fanPage.fanMode, "disabled", "page must re-sync to the latest server state");
+        }
+
+        // 0 % is a value, not a missing one.
+        function test_seed_keepsZeroDuty() {
+            root.configData = { fan: { mode: "manual", manual: { duty_pct: 0 } } };
+            compare(fanPage.manualDutyPct, 0);
         }
 
         function test_manualDutySlider_debounceFlushesFinalValue() {
@@ -173,7 +184,8 @@ Item {
         }
 
         function test_seed_nullDownRateIsOff() {
-            root.configData = { fan: { mode: "curve", curve: { points: [[40, 0]], rate_limit_down_pct_per_step: null } } };
+            fanPage.rateLimitDownEnabled = true;
+            root.configData = { fan: { mode: "curve", curve: { points: [[40, 0]], hysteresis_c: 2, rate_limit_pct_per_step: 20, poll_ms: 1000, sensors: [], rate_limit_down_pct_per_step: null } } };
             compare(fanPage.rateLimitDownEnabled, false);
         }
 
@@ -304,6 +316,138 @@ Item {
                 var right = boxes[i].mapToItem(fanPage, boxes[i].width, 0).x;
                 verify(right <= popupWidth, "spin box " + i + " ends at " + right);
             }
+        }
+
+        // --- Settings per fan ---
+
+        function twoFans(overrides, mode) {
+            root.thermalData = { temps: { CPU: 50 }, fans: [{ name: "Left", rpm: 2100 }, { name: "Right", rpm: 2600 }] };
+            root.configData = {
+                fan: {
+                    mode: mode || "manual", manual: { duty_pct: 40 }, overrides: overrides || [],
+                    curve: { points: [[30, 10], [80, 90]], hysteresis_c: 2, rate_limit_pct_per_step: 50, poll_ms: 2000, sensors: [] }
+                }
+            };
+        }
+
+        function lastPatch() { return root.savedPatches[root.savedPatches.length - 1]; }
+
+        function test_tabsOnlyWithSeveralFans() {
+            twoFans();
+            verify(findChild(fanPage, "fanTab1"));
+            compare(findChild(fanPage, "fanTab1").text, "Right");
+            root.thermalData = { temps: {}, fans: [{ rpm: 2100 }] };
+            verify(!findChild(fanPage, "fanTab1"));
+        }
+
+        function test_ownDutyForOneFan() {
+            twoFans();
+            fanPage.showFan(1);
+            verify(!fanPage.editable, "follows all fans");
+            compare(fanPage.liveRpm, 2600);
+
+            fanPage.setOwn(true);
+            compare(lastPatch().fan.overrides, [{ index: 1, manual: { duty_pct: 40 } }]);
+            verify(fanPage.editable);
+
+            fanPage.manualDutyPct = 70;
+            fanPage.applyMode();
+            compare(lastPatch().fan.overrides, [{ index: 1, manual: { duty_pct: 70 } }]);
+            compare(lastPatch().fan.manual, undefined, "the duty of all fans stays");
+        }
+
+        function test_followingAllFansAgainClearsTheOverride() {
+            twoFans([{ index: 1, manual: { duty_pct: 70 } }]);
+            fanPage.showFan(1);
+            compare(fanPage.manualDutyPct, 70);
+            fanPage.setOwn(false);
+            compare(lastPatch().fan.overrides, []);
+        }
+
+        function test_ownCurveKeepsTheOwnDuty() {
+            twoFans([{ index: 0, manual: { duty_pct: 70 } }], "curve");
+            fanPage.showFan(0);
+            verify(!fanPage.editable);
+            fanPage.setOwn(true);
+            var own = lastPatch().fan.overrides[0];
+            compare(own.manual.duty_pct, 70);
+            compare(own.curve.points, [[30, 10], [80, 90]]);
+        }
+
+        function test_waitingChangeIsSavedForItsFan() {
+            twoFans([{ index: 1, manual: { duty_pct: 70 } }]);
+            fanPage.manualDutyPct = 55;
+            fanPage.scheduleApply();
+            fanPage.showFan(1);
+            compare(lastPatch().fan.manual, { duty_pct: 55 });
+            compare(lastPatch().fan.overrides, [{ index: 1, manual: { duty_pct: 70 } }]);
+            compare(root.savedPatches.length, 1);
+        }
+
+        function test_changingTheModeKeepsAFollowingFan() {
+            twoFans();
+            fanPage.showFan(1);
+            fanPage.fanMode = "curve";
+            fanPage.applyMode();
+            compare(lastPatch().fan, { mode: "curve" });
+        }
+
+        function test_presetIsForAllFans() {
+            var own = { points: [[20, 20]], hysteresis_c: 3, rate_limit_pct_per_step: 50, poll_ms: 2000 };
+            twoFans([{ index: 1, curve: own }], "curve");
+            fanPage.showFan(1);
+            fanPage.presets = [{ name: "Quiet", curve: { points: [[50, 30]] } }];
+            fanPage.applyPreset(0);
+            compare(fanPage.activeFan, -1);
+            compare(lastPatch().fan.curve.points, [[50, 30]]);
+            compare(lastPatch().fan.overrides[0].curve.points, [[20, 20]]);
+        }
+
+        function test_curveEditorShowsTheChosenFanAfterAnEdit() {
+            twoFans([{ index: 1, curve: { points: [[20, 20], [70, 70]], hysteresis_c: 2, rate_limit_pct_per_step: 50, poll_ms: 2000 } }], "curve");
+            var editor = findChild(fanPage, "curveEditor");
+            editor.points = [[30, 11], [80, 90]]; // as the editor does on every edit
+            fanPage.showFan(1);
+            compare(editor.points, [[20, 20], [70, 70]]);
+        }
+
+        function test_presetKeepsAWaitingChangeOfOneFan() {
+            var own = { points: [[20, 20]], hysteresis_c: 3, rate_limit_pct_per_step: 50, poll_ms: 2000 };
+            twoFans([{ index: 1, curve: own }], "curve");
+            fanPage.showFan(1);
+            fanPage.presets = [{ name: "Quiet", curve: { points: [[50, 30]] } }];
+            fanPage.curvePoints = [[20, 90]];
+            fanPage.scheduleApply();
+            fanPage.applyPreset(0);
+            compare(lastPatch().fan.overrides[0].curve.points, [[20, 90]]);
+        }
+
+        function test_pollIntervalIsForAllFans() {
+            twoFans([{ index: 1, curve: { points: [[20, 20]], hysteresis_c: 3, rate_limit_pct_per_step: 50, poll_ms: 200 } }], "curve");
+            verify(findChild(fanPage, "pollField").visible);
+            fanPage.showFan(1);
+            verify(!findChild(fanPage, "pollField").visible, "the service steps all fans at one interval");
+        }
+
+        // --- Measured speeds ---
+
+        function test_measuredSpeedBesideTheDuty() {
+            twoFans();
+            var label = findChild(fanPage, "dutyLabel");
+            compare(label.text, "40%");
+            fanPage.calibration = { fans: [{ index: 0, points: [[0, 0], [100, 5000]] }, { index: 1, points: [[0, 0], [100, 4000]] }] };
+            compare(label.text, "40% ≈ 2000 RPM");
+            fanPage.showFan(1);
+            compare(label.text, "40% ≈ 1600 RPM");
+        }
+
+        function test_measuringNeedsTheNewService() {
+            twoFans();
+            var button = findChild(fanPage, "calibrateButton");
+            verify(button.visible);
+            root.serviceApi = 2;
+            verify(!button.visible);
+            root.serviceApi = 3;
         }
     }
 }

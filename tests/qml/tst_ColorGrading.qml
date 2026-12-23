@@ -10,40 +10,32 @@ TestCase {
         disabled: "gray", negative: "red", neutral: "orange", positive: "green", text: "black"
     })
 
-    function test_sensorColor_isDeterministic() {
-        compare(ColorGrading.sensorColor("CPU"), ColorGrading.sensorColor("CPU"));
+    readonly property var sensors: ["APU", "CPU", "Battery", "SSD"]
+
+    function test_sensorColor_followsTheListPlace() {
+        compare(ColorGrading.sensorColor("CPU", sensors, false, null), ColorGrading.sensorColor("x", ["y", "x"], false, null));
     }
 
-    function test_sensorColor_differsForDifferentNames() {
-        // Not a strict guarantee for arbitrary strings (hash collisions are possible),
-        // but must hold for the small, real sensor name set used in practice.
-        verify(ColorGrading.sensorColor("CPU") !== ColorGrading.sensorColor("GPU"));
-    }
-
-    function test_sensorColor_alwaysReturnsAValidHexColor() {
-        var names = ["CPU", "GPU", "SSD", "Battery", "VRM", ""];
-        for (var i = 0; i < names.length; i++) {
-            var c = ColorGrading.sensorColor(names[i]);
-            verify(/^#[0-9a-f]{6}$/.test(c), "not a #rrggbb color for '" + names[i] + "': " + c);
+    function test_sensorColor_differsPerSensor() {
+        var seen = {};
+        for (var i = 0; i < sensors.length; i++) {
+            var c = ColorGrading.sensorColor(sensors[i], sensors, false, null);
+            verify(/^#[0-9a-f]{6}$/.test(c), "not a #rrggbb color for '" + sensors[i] + "': " + c);
+            verify(!seen[c], "color used twice: " + c);
+            seen[c] = true;
         }
     }
 
     function test_sensorColor_isLighterInDarkTheme() {
-        // Same hue (same name) needs a different lightness per theme: light
-        // lines are unreadable on a light background and vice versa.
-        var light = ColorGrading.sensorColor("CPU", false);
-        var dark = ColorGrading.sensorColor("CPU", true);
-        function luminance(hex) {
-            var r = parseInt(hex.substr(1, 2), 16);
-            var g = parseInt(hex.substr(3, 2), 16);
-            var b = parseInt(hex.substr(5, 2), 16);
-            return 0.299 * r + 0.587 * g + 0.114 * b;
-        }
-        verify(luminance(dark) > luminance(light), "dark-theme color must be lighter than the light-theme one");
+        // Light lines are unreadable on a light background and vice versa.
+        var light = ColorGrading.sensorColor("CPU", sensors, false, null);
+        var dark = ColorGrading.sensorColor("CPU", sensors, true, null);
+        verify(ColorGrading.isDark(Qt.color(light)));
+        verify(!ColorGrading.isDark(Qt.color(dark)));
     }
 
-    function test_sensorColor_defaultsToLightTheme() {
-        compare(ColorGrading.sensorColor("CPU"), ColorGrading.sensorColor("CPU", false));
+    function test_sensorColor_usesTheKantePalette() {
+        compare(ColorGrading.sensorColor("Battery", sensors, false, function(i) { return "kante" + i; }), "kante2");
     }
 
     function test_hslToHex_primaryHues() {
@@ -54,27 +46,11 @@ TestCase {
         compare(ColorGrading.hslToHex(0, 0, 0), "#000000");
     }
 
-    function test_gradeIndicatorColor_offlineIsAlwaysDisabled() {
-        compare(ColorGrading.gradeIndicatorColor(false, "temp", 95, colors), colors.disabled);
-        compare(ColorGrading.gradeIndicatorColor(false, "rpm", 10, colors), colors.disabled);
-    }
-
-    function test_gradeIndicatorColor_tempThresholds() {
-        compare(ColorGrading.gradeIndicatorColor(true, "temp", 40, colors), colors.positive);
-        compare(ColorGrading.gradeIndicatorColor(true, "temp", 70, colors), colors.positive, "70 is the inclusive boundary, still positive");
-        compare(ColorGrading.gradeIndicatorColor(true, "temp", 71, colors), colors.neutral);
-        compare(ColorGrading.gradeIndicatorColor(true, "temp", 85, colors), colors.neutral, "85 is the inclusive boundary, still neutral");
-        compare(ColorGrading.gradeIndicatorColor(true, "temp", 86, colors), colors.negative);
-    }
-
-    function test_gradeIndicatorColor_defaultsToTempModeWhenUndefined() {
-        compare(ColorGrading.gradeIndicatorColor(true, undefined, 90, colors), colors.negative);
-    }
-
-    function test_gradeIndicatorColor_nonTempModesUseTextColor() {
-        compare(ColorGrading.gradeIndicatorColor(true, "rpm", 95, colors), colors.text);
-        compare(ColorGrading.gradeIndicatorColor(true, "soc", 95, colors), colors.text);
-        compare(ColorGrading.gradeIndicatorColor(true, "icon", 95, colors), colors.text);
+    function test_tempColor_followsTheBands() {
+        compare(ColorGrading.tempColor(true, 60, "", colors), colors.positive, "60 is the inclusive boundary");
+        compare(ColorGrading.tempColor(true, 82, "", colors), colors.negative);
+        compare(ColorGrading.tempColor(false, 82, "", colors), colors.disabled);
+        compare(ColorGrading.tempColor(true, 82, '{"temp":[{"upTo":90,"color":"neutral"},{"upTo":null,"color":"negative"}]}', colors), colors.neutral);
     }
 
     // --- Configurable overlay bands ---

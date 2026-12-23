@@ -12,6 +12,9 @@ A second, test-only interface io.github.shrippen.FrameWidge.Mock has:
   Reset()    -> clears the request log and resets the config to its initial defaults.
   SetApi(i)  -> Health() reports this api level, as an older service would (demo screenshot of
                the update hint), until Reset().
+  RejectSaves(s) -> every change (WRITES) fails with this message, as without polkit's
+               consent, until Reset().
+  FailCalibration(s) -> the next calibration fails with this message, until Reset().
   AddFutureSample() -> ThermalHistory starts with a sample an hour ahead, as after the clock
                was set back (dual boot, RTC in local time), until Reset().
 
@@ -22,6 +25,7 @@ import copy
 import json
 import sys
 import time
+from pathlib import Path
 
 from gi.repository import Gio, GLib
 
@@ -39,6 +43,11 @@ INTROSPECTION = f"""
     <method name="ThermalHistorySince"><arg name="since_ms" type="x" direction="in"/><arg type="s" direction="out"/></method>
     <method name="Power"><arg type="s" direction="out"/></method>
     <method name="SetPowerProfile"><arg name="profile" type="s" direction="in"/></method>
+    <method name="StartFullCharge"/>
+    <method name="CancelFullCharge"/>
+    <method name="StartCalibration"/>
+    <method name="CancelCalibration"/>
+    <method name="Calibration"><arg type="s" direction="out"/></method>
     <method name="Versions"><arg type="s" direction="out"/></method>
     <method name="System"><arg type="s" direction="out"/></method>
     <method name="Config"><arg type="s" direction="out"/></method>
@@ -49,38 +58,25 @@ INTROSPECTION = f"""
     <method name="Requests"><arg type="s" direction="out"/></method>
     <method name="Reset"/>
     <method name="AddFutureSample"/>
+    <method name="FailCalibration"><arg name="message" type="s" direction="in"/></method>
+    <method name="RejectSaves"><arg name="message" type="s" direction="in"/></method>
     <method name="SetApi"><arg name="level" type="i" direction="in"/></method>
     <method name="Shots"><arg type="s" direction="out"/></method>
   </interface>
 </node>
 """
 
-INITIAL_CONFIG = {
-    "fan": {
-        "mode": "disabled",
-        "manual": {"duty_pct": 50},
-        "curve": {
-            "points": [[40, 0], [60, 40], [75, 80], [85, 100]],
-            "hysteresis_c": 2,
-            "rate_limit_pct_per_step": 100,
-            "poll_ms": 2000,
-            "sensors": []
-        },
-        "overrides": [],
-        "calibration": None,
-        "presets": []
-    },
-    "battery": {
-        "charge_limit_max_pct": {"enabled": False, "value": 100},
-        "charge_rate_c": {"enabled": False, "value": 1.0},
-        "charge_rate_soc_threshold_pct": None
-    },
-    "telemetry": {"poll_ms": 2000, "retain_seconds": 1800}
-}
+# The service's defaults; default_config_matches_the_fixture in service/src/config.rs compares
+# them with Config::default(). JSON: it is a reply of the service, read here without PyYAML.
+DEFAULT_CONFIG_FILE = Path(__file__).resolve().parent / "default_config.json"
+INITIAL_CONFIG = json.loads(DEFAULT_CONFIG_FILE.read_text(encoding="utf-8"))
 
+# Names as the service reports them (service/src/sensors.rs).
+APU = "cpu@4c"
+BOARD = "local_f75303@4d"
 THERMAL = {
-    "temps": {"CPU": 55, "GPU": 48},
-    "fans": [{"name": "Fan 1", "rpm": 2200}]
+    "temps": {APU: 55, BOARD: 48},
+    "fans": [{"name": "APU Fan", "rpm": 2200}]
 }
 
 POWER = {
@@ -88,7 +84,7 @@ POWER = {
         "percentage": 78, "ac_present": True, "charging": True,
         "present_rate_ma": 1500, "present_voltage_mv": 12000,
         "design_capacity_mah": 4000, "last_full_charge_capacity_mah": 3600,
-        "cycle_count": 42, "charge_limit_max_pct": 100
+        "cycle_count": 42, "charge_limit_max_pct": 100, "full_charge": False
     },
     "profile": {"active": "balanced", "available": ["power-saver", "balanced", "performance"]}
 }
@@ -97,7 +93,7 @@ SYSTEM = {"cpu": "AMD Ryzen 7 7840U", "memory_total_mb": 32768, "os": "Fedora Li
 VERSIONS = {"uefi_version": "03.05", "mainboard_type": "FRANBMCP07", "tool_version": "0.5.0"}
 LOGS_TEXT = "mock backend started\nno warnings\n"
 # As service/src/dbus.rs; a test lowers it to play an outdated service.
-API_LEVEL = 2
+API_LEVEL = 3
 # What Health() reports with an api below API_LEVEL: the last release without it.
 OLD_SERVICE_VERSION = "1.3.0"
 # Screenshot plan for the demo (demo/backend.py sets it).
@@ -108,11 +104,11 @@ def thermal_history():
     # SensorsPage.qml filters history samples by `Date.now() - windowSeconds*1000`,
     # so timestamps need to be close to "now" for tests to see any data at all.
     now_ms = int(time.time() * 1000)
-    future = [{"ts_ms": now_ms + 3600000, "temps": {"CPU": 99, "GPU": 99}}] if STATE.future else []
+    future = [{"ts_ms": now_ms + 3600000, "temps": {APU: 99, BOARD: 99}}] if STATE.future else []
     return future + [
-        {"ts_ms": now_ms - 20000, "temps": {"CPU": 50, "GPU": 45}},
-        {"ts_ms": now_ms - 10000, "temps": {"CPU": 55, "GPU": 47}},
-        {"ts_ms": now_ms, "temps": {"CPU": 60, "GPU": 49}},
+        {"ts_ms": now_ms - 20000, "temps": {APU: 50, BOARD: 45}},
+        {"ts_ms": now_ms - 10000, "temps": {APU: 55, BOARD: 47}},
+        {"ts_ms": now_ms, "temps": {APU: 60, BOARD: 49}},
     ]
 
 
@@ -125,6 +121,9 @@ def merge(dst, src):
     return dst
 
 
+IDLE = {"state": "idle", "duty_pct": 0, "progress_pct": 0, "error": ""}
+
+
 class State:
     def __init__(self):
         self.reset()
@@ -134,6 +133,9 @@ class State:
         self.power = copy.deepcopy(POWER)
         self.requests = []
         self.future = False
+        self.reject = ""
+        self.calibration = dict(IDLE)
+        self.calibration_error = ""
         self.api = API_LEVEL
         self.version = "mock-1.0"
 
@@ -157,6 +159,38 @@ def set_power_profile(profile):
     STATE.power["profile"]["active"] = profile
 
 
+# [duty %, RPM], as measured in the end.
+CALIBRATION_POINTS = [[0, 0], [20, 1400], [40, 2400], [60, 3300], [80, 4200], [100, 5000]]
+
+
+def start_calibration():
+    STATE.calibration = {"state": "running", "duty_pct": 100, "progress_pct": 0, "error": ""}
+
+
+def cancel_calibration():
+    STATE.calibration = dict(IDLE)
+
+
+def calibration():
+    """A step further with every call: done at the fourth; FailCalibration ends it at the second."""
+    now = STATE.calibration
+    if now["state"] != "running":
+        return json.dumps(now)
+    now["progress_pct"] += 30
+    now["duty_pct"] -= 20
+    if STATE.calibration_error and now["progress_pct"] > 30:
+        STATE.calibration = dict(IDLE, state="failed", error=STATE.calibration_error)
+    elif now["progress_pct"] > 90:
+        STATE.calibration = dict(IDLE, state="done")
+        fans = [{"index": i, "points": CALIBRATION_POINTS} for i in range(len(THERMAL["fans"]))]
+        STATE.config["fan"]["calibration"] = {"points": CALIBRATION_POINTS, "fans": fans, "updated_at": int(time.time())}
+    return json.dumps(STATE.calibration)
+
+
+def set_full_charge(running):
+    STATE.power["battery"]["full_charge"] = running
+
+
 # member -> function(*string args) -> reply string, or None for no reply value.
 # demo/backend.py replaces entries.
 HANDLERS = {
@@ -168,6 +202,11 @@ HANDLERS = {
         [s for s in json.loads(HANDLERS["ThermalHistory"]()) if s["ts_ms"] > since_ms]),
     "Power": lambda: json.dumps(STATE.power),
     "SetPowerProfile": set_power_profile,
+    "StartFullCharge": lambda: set_full_charge(True),
+    "CancelFullCharge": lambda: set_full_charge(False),
+    "StartCalibration": start_calibration,
+    "CancelCalibration": cancel_calibration,
+    "Calibration": calibration,
     "Versions": lambda: json.dumps(VERSIONS),
     "System": lambda: json.dumps(SYSTEM),
     "Config": lambda: json.dumps(STATE.config),
@@ -180,8 +219,13 @@ MOCK_HANDLERS = {
     "Reset": lambda: STATE.reset(),
     "AddFutureSample": lambda: setattr(STATE, "future", True),
     "SetApi": set_api,
+    "FailCalibration": lambda message: setattr(STATE, "calibration_error", message),
+    "RejectSaves": lambda message: setattr(STATE, "reject", message),
     "Shots": lambda: json.dumps(SHOTS),
 }
+
+
+WRITES = ("SetConfig", "SetPowerProfile", "StartFullCharge", "CancelFullCharge", "StartCalibration", "CancelCalibration")
 
 
 def on_call(_conn, _sender, _path, interface, member, params, invocation):
@@ -189,6 +233,9 @@ def on_call(_conn, _sender, _path, interface, member, params, invocation):
     handlers = HANDLERS if interface == INTERFACE else MOCK_HANDLERS
     if interface == INTERFACE:
         STATE.requests.append({"member": member, "args": args})
+        if member in WRITES and STATE.reject:
+            invocation.return_dbus_error("org.freedesktop.DBus.Error.AccessDenied", STATE.reject)
+            return
     try:
         reply = handlers[member](*args)
     except (KeyError, ValueError) as error:
