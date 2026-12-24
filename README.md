@@ -30,6 +30,8 @@ Installs the service and the widget. A running framework-control is stopped and 
 curl -fsSL https://raw.githubusercontent.com/shrippen/FrameWidge/main/install.sh | bash
 ```
 
+The script asks for the channel (latest release, latest pre-release or `main`) and before it installs the service. For `main`, or a release without a service binary, it builds the service with `cargo`.
+
 The programs the script downloads are checked before they are installed: the service against the release's `SHA256SUMS` (from the release after 1.4.1 on), `framework_tool` 0.6.6 against a fixed checksum. If one differs, it stops. A `framework_tool` you already have stays as it is; the source code (widget, a service built from it) is not checked.
 
 Then add **FrameWidge** via the Plasma widget picker.
@@ -93,6 +95,8 @@ sudo rm -f /usr/local/bin/framewidged /etc/systemd/system/framewidged.service \
 sudo rm -rf /var/lib/framewidged /usr/local/lib/framewidge
 ```
 
+Or run `./uninstall.sh` from a clone; it also removes the app icon and asks before removing the service.
+
 ## Configuration
 
 Right-click the widget → Configure.
@@ -102,6 +106,13 @@ Right-click the widget → Configure.
 | Poll interval | `2000` ms | Health check and data polling interval |
 | Tray display | `temp` | Compact icon content: `temp`, `rpm`, `soc`, `icon` |
 | Style | System | Popup look: System (Plasma theme), Kante, Kante Light |
+| Also show the icon | off | Plain icon next to the value in the tray |
+| Overlay size | `100` % | Size of the value in the tray (50–200) |
+| Colors by value | green, yellow, red | Color bands for temperature, RPM and battery |
+| Heat warning | off, `95` °C, `60` s | See [Heat warning](#heat-warning) |
+| Tell me about new versions | on | See [New versions](#new-versions) |
+
+The System Info page shows details of the laptop and sets how often telemetry is polled, also in the background.
 
 The popup follows your Plasma theme by default. Kante and Kante Light are opt-in: they use the [Kante](https://github.com/shrippen/shrippen.github.io) QML module, vendored unchanged in `package/contents/ui/Kante` and `KantePlasma` (`scripts/sync-kante.sh` refreshes it). The tray icon keeps the Plasma look; the settings page shows the Kante band editor when it runs in the same Kante style as the popup.
 
@@ -125,7 +136,16 @@ with the package. Add a language by copying the template to `po/<lang>.po` and r
                                             └──────────────────────────┘
 ```
 
-The widget is pure QML and calls the service over the system D-Bus. Reading is open to every local user; changing settings asks polkit, which allows it for the person at the laptop without a password. The service (`service/`) runs as root, keeps the fan curve and charge limit applied without the widget, switches curve presets with the power source, and stores its settings in `/var/lib/framewidged/config.json`. See [DESIGN.md](DESIGN.md).
+The widget is pure QML and calls the service over the system D-Bus. Reading is open to every local user; changing settings asks polkit, which allows it for the person at the laptop without a password. The service (`service/`) runs as root, keeps the fan curve and charge limit applied without the widget, switches curve presets with the power source, and stores its settings in `/var/lib/framewidged/config.json`. See [ARCHITECTURE.md](ARCHITECTURE.md) and [DESIGN.md](DESIGN.md).
+
+## Development
+
+```bash
+tests/run_all.sh                                         # widget: unit and smoke tests
+cargo test --locked --manifest-path service/Cargo.toml   # service
+```
+
+Details: [tests/README.md](tests/README.md).
 
 ## License
 
