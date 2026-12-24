@@ -112,7 +112,7 @@ Right-click the widget → Configure.
 | Heat warning | off, `95` °C, `60` s | See [Heat warning](#heat-warning) |
 | Tell me about new versions | on | See [New versions](#new-versions) |
 
-The System Info page shows details of the laptop.
+The System Info page shows details of the laptop and sets how often telemetry is polled, also in the background.
 
 The popup follows your Plasma theme by default. Kante and Kante Light are opt-in: they use the [Kante](https://github.com/shrippen/shrippen.github.io) QML module, vendored unchanged in `package/contents/ui/Kante` and `KantePlasma` (`scripts/sync-kante.sh` refreshes it). The tray icon keeps the Plasma look; the settings page shows the Kante band editor when it runs in the same Kante style as the popup.
 
