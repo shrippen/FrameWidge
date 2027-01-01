@@ -10,7 +10,7 @@ KDE Plasma 6 tray widget for [Framework Laptops](https://frame.work): fan contro
 
 - **Fan control:** auto, manual duty, drag-and-drop curve editor, hysteresis, rate limiting, per-fan overrides (Framework 16), calibration wizard, curve presets that switch by Plasma Activity or when you plug in or unplug
 - **Sensors:** live temperature graphs, sensor selection, configurable time window
-- **Power:** the system power profile (power-profiles-daemon or tuned-ppd, the same switch as Plasma's battery applet)
+- **Profiles:** fan settings, power profile and charge limit under one name, applied with one click; below them the system power profile (power-profiles-daemon or tuned-ppd, the same switch as Plasma's battery applet)
 - **Battery:** charge/discharge wattage, health, cycles, charge limit (25–100%) with "Charge full once", rate limit with SoC threshold
 - **Tray:** temperature/RPM/SoC overlay, tooltip with live stats
 - **Offline detection:** setup guide when the backend is missing or stopped
@@ -19,7 +19,7 @@ KDE Plasma 6 tray widget for [Framework Laptops](https://frame.work): fan contro
 
 - Framework Laptop 13 or 16 (AMD/Intel)
 - KDE Plasma 6.1 or newer (Wayland or X11)
-- Linux with systemd and polkit; power-profiles-daemon or tuned-ppd for the Power tab
+- Linux with systemd and polkit; power-profiles-daemon or tuned-ppd for power profiles
 - The `framewidged` service (installed by `install.sh`, see below)
 
 ## Install

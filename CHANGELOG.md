@@ -7,6 +7,7 @@
 The widget tells you what you would otherwise miss: a hot CPU, a new version, a change the service refused. The battery can be charged full once without touching your limit.
 
 #### New
+- The Power tab is now "Profiles": save fan settings, power profile and charge limit under one name and switch all three with one click. The power profile choice stays below. Needs the new service.
 - "Charge full once" on the Battery tab charges to 100 % this time, for example before a trip. Then your charge limit applies again, also after unplugging, waking from sleep, a restart or a crash. Needs the new service.
 - Settings per fan (Framework 16): on the Fan tab choose a fan and give it a duty or a curve of its own; without one it follows the settings for all fans.
 - "Measure speeds" on the Fan tab runs the fans through five duties and then shows the speed beside the duty you set. If you close it, the laptop gets hot or the widget crashes, your own fan settings apply again. Needs the new service.
@@ -46,6 +47,7 @@ The widget tells you what you would otherwise miss: a hot CPU, a new version, a 
 Das Widget meldet, was dir sonst entgeht: eine heiße CPU, eine neue Version, eine Änderung, die der Dienst abgelehnt hat. Der Akku lässt sich einmal voll laden, ohne die Ladegrenze anzufassen.
 
 #### Neu
+- Aus der Seite Energie wird „Profile“: Lüfter, Energieprofil und Ladegrenze unter einem Namen speichern und mit einem Klick alle drei umstellen. Die Wahl des Energieprofils bleibt darunter. Braucht den neuen Dienst.
 - „Einmal voll laden“ auf der Akkuseite lädt dieses eine Mal bis 100 %, etwa vor einer Reise. Danach gilt wieder deine Ladegrenze, auch nach dem Abziehen, dem Aufwachen aus dem Ruhezustand, einem Neustart oder einem Absturz. Braucht den neuen Dienst.
 - Einstellungen je Lüfter (Framework 16): Auf der Seite Lüfter einen Lüfter wählen und ihm eine eigene Leistung oder Kurve geben; ohne sie folgt er den Einstellungen für alle.
 - „Drehzahlen messen“ auf der Seite Lüfter fährt die Lüfter durch fünf Stufen und zeigt danach neben der eingestellten Leistung die Drehzahl. Schließt du das Fenster, wird der Laptop heiß oder stürzt das Widget ab, gelten wieder deine Lüftereinstellungen. Braucht den neuen Dienst.

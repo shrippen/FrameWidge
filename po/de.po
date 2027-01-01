@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 15:37+0100\n"
+"POT-Creation-Date: 2027-01-01 15:45+0100\n"
 "Language-Team: German\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -423,9 +423,6 @@ msgstr "Preset löschen"
 msgid "Preset “%1” deleted"
 msgstr "Preset „%1“ gelöscht"
 
-msgid "Undo"
-msgstr "Rückgängig"
-
 msgid "(unnamed)"
 msgstr "(ohne Namen)"
 
@@ -450,8 +447,8 @@ msgstr "Sensoren"
 msgid "Fan"
 msgstr "Lüfter"
 
-msgid "Power"
-msgstr "Energie"
+msgid "Profiles"
+msgstr "Profile"
 
 msgid "Battery"
 msgstr "Akku"
@@ -592,6 +589,40 @@ msgstr "Energieprofil:"
 msgid "The system's power profile, the same setting as in Plasma's battery applet. It sets the CPU's energy preference and the firmware's platform profile."
 msgstr "Das Energieprofil des Systems, dieselbe Einstellung wie in Plasmas Akku-Applet. Es setzt die Energievorgabe der CPU und das Plattformprofil der Firmware."
 
+msgctxt "profile in effect"
+msgid "%1 · active"
+msgstr "%1 · aktiv"
+
+msgid "Manual %1%"
+msgstr "Manuell %1 %"
+
+msgid "Curve “%1”"
+msgstr "Kurve „%1“"
+
+msgid "Custom curve"
+msgstr "Eigene Kurve"
+
+msgid "Limit %1%"
+msgstr "Limit %1 %"
+
+msgid "A profile keeps fan settings, power profile and charge limit under one name and switches all three at once."
+msgstr "Ein Profil hält Lüfter, Energieprofil und Ladegrenze unter einem Namen fest und stellt alle drei auf einmal um."
+
+msgid "Profiles need the new service."
+msgstr "Profile brauchen den neuen Dienst."
+
+msgid "Delete profile “%1”"
+msgstr "Profil „%1“ löschen"
+
+msgid "Delete profile"
+msgstr "Profil löschen"
+
+msgid "Profile “%1” deleted"
+msgstr "Profil „%1“ gelöscht"
+
+msgid "Save current state…"
+msgstr "Jetzigen Stand speichern …"
+
 msgid "Save Fan Curve Preset"
 msgstr "Lüfterkurve als Preset speichern"
 
@@ -612,6 +643,21 @@ msgstr "Automatisch anwenden bei Stromquelle:"
 
 msgid "The service switches to this preset when the laptop is plugged in or unplugged, also while the widget is closed."
 msgstr "Der Dienst wechselt zu diesem Preset, wenn der Laptop ans Netz geht oder vom Netz getrennt wird, auch bei geschlossenem Widget."
+
+msgid "Save Profile"
+msgstr "Profil speichern"
+
+msgid "Saves the fan settings, power profile and charge limit of now under this name."
+msgstr "Speichert die jetzigen Lüftereinstellungen, das Energieprofil und die Ladegrenze unter diesem Namen."
+
+msgid "Profile name"
+msgstr "Name des Profils"
+
+msgid "A profile of this name exists and is overwritten."
+msgstr "Ein Profil mit diesem Namen gibt es schon, es wird überschrieben."
+
+msgid "Save"
+msgstr "Speichern"
 
 msgid "Sensors:"
 msgstr "Sensoren:"
@@ -645,6 +691,12 @@ msgstr "Framework-Laptop ist heiß"
 
 msgid "The CPU has been above %1 °C for %2 seconds, now %3 °C. Check the fan curve and the vents."
 msgstr "Die CPU ist seit %2 Sekunden über %1 °C, jetzt %3 °C. Prüfe die Lüfterkurve und die Lüftungsschlitze."
+
+msgid "Undo"
+msgstr "Rückgängig"
+
+#~ msgid "Power"
+#~ msgstr "Energie"
 
 #~ msgid "Save as…"
 #~ msgstr "Speichern unter …"

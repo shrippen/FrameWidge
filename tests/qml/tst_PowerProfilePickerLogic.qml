@@ -17,17 +17,17 @@ Item {
         pendingCallback = callback;
     }
 
-    Component { id: powerPageComponent; UI.PowerPage {} }
+    Component { id: pickerComponent; UI.PowerProfilePicker {} }
 
     TestCase {
-        name: "PowerPageLogic"
-        property var powerPage: null
+        name: "PowerProfilePickerLogic"
+        property var picker: null
 
         function init() {
             root.chosen = [];
             root.pendingCallback = null;
             root.powerData = null;
-            powerPage = createTemporaryObject(powerPageComponent, root);
+            picker = createTemporaryObject(pickerComponent, root);
         }
 
         function power(active) {
@@ -38,46 +38,46 @@ Item {
         }
 
         function test_notLoadedUntilPowerData() {
-            verify(!powerPage.loaded);
+            verify(!picker.loaded);
             root.powerData = power("balanced");
-            verify(powerPage.loaded);
-            compare(powerPage.activeProfile, "balanced");
+            verify(picker.loaded);
+            compare(picker.activeProfile, "balanced");
         }
 
         function test_choose_callsServiceOnceAndShowsChoiceAtOnce() {
             root.powerData = power("balanced");
-            powerPage.choose("performance");
+            picker.choose("performance");
             compare(root.chosen, ["performance"]);
-            compare(powerPage.activeProfile, "performance");
+            compare(picker.activeProfile, "performance");
 
             // The service answered; the next poll brings the new state.
             root.pendingCallback(true);
             root.powerData = power("performance");
-            compare(powerPage.activeProfile, "performance");
+            compare(picker.activeProfile, "performance");
         }
 
         function test_choose_activeProfileDoesNothing() {
             root.powerData = power("balanced");
-            powerPage.choose("balanced");
+            picker.choose("balanced");
             compare(root.chosen.length, 0);
         }
 
         function test_failedChoiceFallsBackToReportedProfile() {
             root.powerData = power("balanced");
-            powerPage.choose("power-saver");
+            picker.choose("power-saver");
             root.pendingCallback(false);
-            compare(powerPage.activeProfile, "balanced");
+            compare(picker.activeProfile, "balanced");
         }
 
         function test_profileLabel_knownAndUnknownNames() {
-            compare(powerPage.profileLabel("power-saver"), "Power Saver");
-            compare(powerPage.profileLabel("custom"), "custom");
+            compare(picker.profileLabel("power-saver"), "Power Saver");
+            compare(picker.profileLabel("custom"), "custom");
         }
 
         function test_withoutProfileDaemon() {
             root.powerData = { battery: { ac_present: false }, profile: null };
-            verify(powerPage.loaded);
-            compare(powerPage.activeProfile, "");
+            verify(picker.loaded);
+            compare(picker.activeProfile, "");
         }
     }
 }

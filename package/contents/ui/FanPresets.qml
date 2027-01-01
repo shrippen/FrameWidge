@@ -170,26 +170,13 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
+    UndoLine {
         objectName: "undoLine"
         Layout.fillWidth: true
-        spacing: Kirigami.Units.smallSpacing
         // Gone too once the name is back: a new preset, or a refused delete.
         visible: fanPresets.deleted !== null && Presets.indexOf(fanPresets.presets, fanPresets.deleted.preset.name) < 0
-
-        PlasmaComponents.Label {
-            objectName: "undoText"
-            Layout.fillWidth: true
-            elide: Text.ElideRight
-            text: fanPresets.deleted ? i18n("Preset “%1” deleted", fanPresets.deleted.preset.name) : ""
-        }
-
-        KantePlasmaButton {
-            objectName: "undoDelete"
-            icon.name: "edit-undo"
-            text: i18n("Undo")
-            onClicked: fanPresets.undo()
-        }
+        text: fanPresets.deleted ? i18n("Preset “%1” deleted", fanPresets.deleted.preset.name) : ""
+        onUndo: fanPresets.undo()
     }
 
     PlasmaComponents.Label {

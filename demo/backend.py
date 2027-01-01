@@ -66,6 +66,27 @@ mock.INITIAL_CONFIG["fan"]["curve"]["points"] = HW["fan_curve"]
 mock.INITIAL_CONFIG["fan"]["curve"]["sensors"] = [SENSOR_NAMES[HW["fan"]["sensor"]]]
 mock.INITIAL_CONFIG["battery"]["charge_limit_max_pct"] = {"enabled": True, "value": HW["charge_limit"]}
 
+# Three profiles; their curves are the demo's, named as fan presets, and a quieter one.
+QUIET_CURVE = [[t, round(d * 0.7)] for t, d in HW["fan_curve"]]
+
+
+def curve(points):
+    return dict(mock.INITIAL_CONFIG["fan"]["curve"], points=points)
+
+
+def profile(name, mode, points, power, limit):
+    return {"name": name, "fan": {"mode": mode, "manual": None, "curve": curve(points), "overrides": []},
+            "power_profile": power, "charge_limit_max_pct": {"enabled": limit is not None, "value": limit or 100}}
+
+
+mock.INITIAL_CONFIG["fan"]["presets"] = [{"name": "Leise", "curve": curve(QUIET_CURVE)},
+                                         {"name": "Kühl", "curve": curve(HW["fan_curve"])}]
+mock.INITIAL_CONFIG["profiles"] = [
+    profile("Leise", "curve", QUIET_CURVE, "power-saver", HW["charge_limit"]),
+    profile("Rendern", "curve", HW["fan_curve"], HW["power_profile"], HW["charge_limit"]),
+    profile("Reise", "disabled", HW["fan_curve"], "balanced", None),
+]
+
 mock.POWER["battery"].update({
     "percentage": HW["battery_percent"], "ac_present": True, "charging": True, "discharging": False,
     "present_rate_ma": HW["charging"]["rate_ma"], "present_voltage_mv": HW["charging"]["voltage_mv"], "cycle_count": HW["cycle_count"],
