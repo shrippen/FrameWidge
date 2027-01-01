@@ -18,6 +18,13 @@ Item {
     readonly property string apu: "cpu@4c"
     readonly property string board: "local_f75303@4d"
 
+    function i18n(text) {
+        for (var i = 1; i < arguments.length; i++) {
+            text = text.replace("%" + i, arguments[i]);
+        }
+        return text;
+    }
+
     Component { id: sensorsPageComponent; UI.SensorsPage {} }
 
     TestCase {
@@ -163,6 +170,30 @@ Item {
             sensorsPage.scheduleFetch();
             tryVerify(function() { return sensorsPage.series[root.apu].length === 3; }, 2000,
                       "the older samples come back");
+        }
+
+        // Every text on the page that is shown.
+        function texts(item, found) {
+            if (!item.visible) return found;
+            if (typeof item.text === "string") found.push(item.text);
+            for (var i = 0; i < item.children.length; i++) texts(item.children[i], found);
+            return found;
+        }
+
+        // Deselecting all selected all again with the next poll.
+        function test_allDeselected_staysDeselected() {
+            root.thermalData = { temps: { "cpu@4c": 55 } };
+            compare(sensorsPage.selectedSensors, ["cpu@4c"], "all at first");
+            sensorsPage.samples = [{ ts_ms: Date.now(), temps: ({ "cpu@4c": 55 }) }];
+
+            findChild(sensorsPage, "sensorPicker").picked([]);
+            root.thermalData = { temps: { "cpu@4c": 56 } };
+
+            compare(sensorsPage.selectedSensors, []);
+            compare(Object.keys(sensorsPage.series), [], "no lines");
+            var shown = texts(sensorsPage, []);
+            verify(shown.indexOf("No sensor selected") >= 0, JSON.stringify(shown));
+            verify(shown.indexOf("Waiting for sensor data…") < 0);
         }
 
         // Runs `fetch` and waits until its history request was answered.

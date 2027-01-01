@@ -18,6 +18,9 @@ ColumnLayout {
 
     property var availableSensors: []
     property var selectedSensors: []
+    // Until the user picks, all sensors are shown; afterwards an empty choice stays empty.
+    property bool sensorsPicked: false
+    readonly property bool noneSelected: sensorsPicked && selectedSensors.length === 0
     property var series: ({})
     // The window's samples as the service sent them, oldest first. A fetch
     // asks only for newer ones: the whole history is ~170 KB at 30 min.
@@ -38,6 +41,7 @@ ColumnLayout {
     // Text for screen readers: the drawn lines carry no information for them.
     readonly property string chartSummary: {
         var keys = Object.keys(series);
+        if (noneSelected) return i18n("No sensor selected");
         if (keys.length === 0) return i18n("Sensor temperature chart, no data yet");
         var parts = [];
         for (var i = 0; i < keys.length; i++) {
@@ -69,7 +73,7 @@ ColumnLayout {
         function onThermalDataChanged() {
             if (!root.thermalData || !root.thermalData.temps) return;
             availableSensors = Object.keys(root.thermalData.temps);
-            if (selectedSensors.length === 0) {
+            if (!sensorsPicked && selectedSensors.length === 0) {
                 selectedSensors = availableSensors.slice();
             }
         }
@@ -82,7 +86,7 @@ ColumnLayout {
         // keep instantiated in the background after the popup is closed for
         // faster reopening - without this it would keep polling
         // ThermalHistory forever, well past whatever's actually
-        // visible, adding to how much the backend service logs.
+        // visible.
         // Another tab hides the page: it fetches when shown again.
         running: root.expanded && sensorsPage.visible
         repeat: true
@@ -143,13 +147,14 @@ ColumnLayout {
     // `series` from `samples`: one line per selected sensor.
     function buildSeries() {
         var ser = {};
+        var showAll = !sensorsPicked && selectedSensors.length === 0; // no thermal data yet
         for (var i = 0; i < samples.length; i++) {
             var s = samples[i];
             var temps = s.temps || {};
             var keys = Object.keys(temps);
             for (var j = 0; j < keys.length; j++) {
                 var name = keys[j];
-                if (selectedSensors.length > 0 && selectedSensors.indexOf(name) < 0) continue;
+                if (!showAll && selectedSensors.indexOf(name) < 0) continue;
                 if (!ser[name]) ser[name] = [];
                 ser[name].push([s.ts_ms, temps[name]]);
             }
@@ -402,7 +407,7 @@ ColumnLayout {
             }
             PlasmaComponents.Label {
                 Layout.alignment: Qt.AlignHCenter
-                text: i18n("Waiting for sensor data…")
+                text: sensorsPage.noneSelected ? i18n("No sensor selected") : i18n("Waiting for sensor data…")
                 opacity: 0.5
             }
         }
@@ -416,11 +421,13 @@ ColumnLayout {
 
     // --- Controls ---
     SensorPicker {
+        objectName: "sensorPicker"
         Layout.fillWidth: true
         Layout.margins: Kirigami.Units.smallSpacing
         sensors: availableSensors
         selected: selectedSensors
         onPicked: function(names) {
+            sensorsPicked = true;
             selectedSensors = names;
             buildSeries();
         }

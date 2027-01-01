@@ -43,7 +43,7 @@ Item {
         if (selectedIndex < 0 || selectedIndex >= points.length) return i18n("Fan curve editor");
         return i18n("Fan curve editor, selected point: %1°C → %2%", points[selectedIndex][0], points[selectedIndex][1]);
     }
-    Accessible.description: i18n("Click to add a point, drag to move it, double-click to remove it. Use arrow keys to fine-tune the selected point, Tab to select another, Delete to remove it.")
+    Accessible.description: i18n("Click to add a point, drag to move it, double-click to remove it. Use arrow keys to fine-tune the selected point, Tab and Shift+Tab to select another or to leave the editor, Delete to remove it.")
 
     function tempToX(temp) {
         return CurveMath.tempToX(temp, width, padLeft, padRight, tempMin, tempMax);
@@ -142,11 +142,22 @@ Item {
         }
     }
 
-    Keys.onTabPressed: {
-        if (points.length > 0) selectedIndex = (selectedIndex + 1) % points.length;
+    // Tab walks the points and goes on to the next control after the last one,
+    // Shift+Tab to the one before the first.
+    Keys.onTabPressed: function(event) {
+        if (selectedIndex >= points.length - 1) {
+            selectedIndex = points.length > 0 ? 0 : -1;
+            event.accepted = false;
+            return;
+        }
+        selectedIndex++;
     }
-    Keys.onBacktabPressed: {
-        if (points.length > 0) selectedIndex = (selectedIndex - 1 + points.length) % points.length;
+    Keys.onBacktabPressed: function(event) {
+        if (selectedIndex <= 0) {
+            event.accepted = false;
+            return;
+        }
+        selectedIndex--;
     }
 
     Canvas {

@@ -16,8 +16,6 @@ import "js/Api.js" as Api
 KCM.SimpleKCM {
     id: page
 
-    property alias cfg_debugBackgroundPolling: debugPollCheck.checked
-
     property string serviceVersion: ""
     property var systemInfo: null
     property var versionsInfo: null
@@ -101,26 +99,6 @@ KCM.SimpleKCM {
                 enabled: page.serviceConfig.values !== null // without the service there is no value to show or set
                 editable: true
                 onValueModified: page.setTelemetryPoll(value)
-            }
-        }
-
-        Kirigami.Separator { Layout.fillWidth: true }
-
-        Kirigami.FormLayout {
-            Layout.fillWidth: true
-
-            QQC2.Label {
-                Kirigami.FormData.isSection: true
-                text: i18n("Debug")
-            }
-
-            QQC2.CheckBox {
-                id: debugPollCheck
-                Kirigami.FormData.label: i18n("Background polling:")
-                text: i18n("Keep polling while the popup is closed")
-                QQC2.ToolTip.text: i18n("Keeps the tray readout live with the popup closed. Off by default because the service logs every request to the journal.")
-                QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.delay: 500
             }
         }
 

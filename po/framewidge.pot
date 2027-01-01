@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 17:21+0000\n"
+"POT-Creation-Date: 2027-01-01 14:38+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -21,6 +21,9 @@ msgid "General"
 msgstr ""
 
 msgid "System Info"
+msgstr ""
+
+msgid "(unnamed activity)"
 msgstr ""
 
 msgctxt "color band: everything above N"
@@ -51,6 +54,15 @@ msgid "Add band"
 msgstr ""
 
 msgid "Reset to defaults"
+msgstr ""
+
+msgid "Not charging, limit reached"
+msgstr ""
+
+msgid "Full"
+msgstr ""
+
+msgid "Not charging"
 msgstr ""
 
 msgid "State of Charge:"
@@ -156,6 +168,17 @@ msgid "Kante Light"
 msgstr ""
 
 msgid "Poll interval (ms):"
+msgstr ""
+
+msgid "Popup closed:"
+msgstr ""
+
+msgid "Keep the tray value up to date"
+msgstr ""
+
+msgid ""
+"Reads the values while the popup is closed too, five times less often (every "
+"10 seconds by default). Off: the tray keeps the last value read."
 msgstr ""
 
 msgid "Heat warning:"
@@ -265,20 +288,6 @@ msgstr ""
 msgid "Telemetry poll (ms):"
 msgstr ""
 
-msgid "Debug"
-msgstr ""
-
-msgid "Background polling:"
-msgstr ""
-
-msgid "Keep polling while the popup is closed"
-msgstr ""
-
-msgid ""
-"Keeps the tray readout live with the popup closed. Off by default because "
-"the service logs every request to the journal."
-msgstr ""
-
 msgid "Service Logs"
 msgstr ""
 
@@ -302,17 +311,14 @@ msgstr ""
 
 msgid ""
 "Click to add a point, drag to move it, double-click to remove it. Use arrow "
-"keys to fine-tune the selected point, Tab to select another, Delete to "
-"remove it."
+"keys to fine-tune the selected point, Tab and Shift+Tab to select another or "
+"to leave the editor, Delete to remove it."
 msgstr ""
 
 msgid "%1°C → %2%"
 msgstr ""
 
 msgid "Fan %1"
-msgstr ""
-
-msgid "(unnamed activity)"
 msgstr ""
 
 msgid "Mode: Auto"
@@ -445,6 +451,21 @@ msgstr ""
 msgid "What's new"
 msgstr ""
 
+msgid "Service offline"
+msgstr ""
+
+msgid "Service out of date"
+msgstr ""
+
+msgid "framework_tool not found"
+msgstr ""
+
+msgid "Battery: %1%"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
 msgid "Copy"
 msgstr ""
 
@@ -513,6 +534,9 @@ msgstr ""
 msgid "Sensors:"
 msgstr ""
 
+msgid "No sensor selected"
+msgstr ""
+
 msgid "Sensor temperature chart, no data yet"
 msgstr ""
 
@@ -534,19 +558,4 @@ msgstr ""
 msgid ""
 "The CPU has been above %1 °C for %2 seconds, now %3 °C. Check the fan curve "
 "and the vents."
-msgstr ""
-
-msgid "Service offline"
-msgstr ""
-
-msgid "Service out of date"
-msgstr ""
-
-msgid "framework_tool not found"
-msgstr ""
-
-msgid "Battery: %1%"
-msgstr ""
-
-msgid "Connected"
 msgstr ""
