@@ -84,7 +84,7 @@ POWER = {
     "battery": {
         "percentage": 78, "ac_present": True, "charging": True, "discharging": False,
         "present_rate_ma": 1500, "present_voltage_mv": 12000,
-        "design_capacity_mah": 4000, "last_full_charge_capacity_mah": 3600,
+        "design_capacity_mah": 4000, "last_full_charge_capacity_mah": 3600, "remaining_capacity_mah": 2808,
         "cycle_count": 42, "charge_limit_max_pct": 100, "full_charge": False
     },
     "profile": {"active": "balanced", "available": ["power-saver", "balanced", "performance"]}

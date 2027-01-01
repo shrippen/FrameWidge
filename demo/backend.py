@@ -71,6 +71,7 @@ mock.POWER["battery"].update({
     "present_rate_ma": HW["charging"]["rate_ma"], "present_voltage_mv": HW["charging"]["voltage_mv"], "cycle_count": HW["cycle_count"],
     "design_capacity_mah": round(HW["design_capacity_mwh"] / HW["nominal_voltage"]),
     "last_full_charge_capacity_mah": round(HW["full_capacity_mwh"] / HW["nominal_voltage"]),
+    "remaining_capacity_mah": round(HW["full_capacity_mwh"] / HW["nominal_voltage"] * HW["battery_percent"] / 100),
     "charge_limit_max_pct": HW["charge_limit"]})
 mock.POWER["profile"]["active"] = HW["power_profile"]
 mock.SYSTEM.update({"cpu": HW["cpu"], "hostname": WORLD["studio"]["laptop"], "model": HW["model"]})

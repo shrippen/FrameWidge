@@ -38,3 +38,40 @@ function soc(power) {
     var battery = power ? power.battery : null;
     return battery && known(battery.percentage) ? battery.percentage : UNKNOWN_VALUE;
 }
+
+// The level charging stops at.
+function target(battery) {
+    return known(battery.charge_limit_max_pct) ? Math.min(FULL_PCT, battery.charge_limit_max_pct) : FULL_PCT;
+}
+
+// Longer is no forecast: hardly any current flows.
+var MAX_MINUTES = 48 * 60;
+
+// Minutes until empty or, charging, until `target`, at the current of now.
+//
+//   charging:  |■■■■■□□□|··|  limit 80 %
+//               in it  left
+function minutesLeft(battery) {
+    var flow = state(battery);
+    if (flow !== State.CHARGING && flow !== State.DISCHARGING) {
+        return UNKNOWN_VALUE;
+    }
+    if (!battery.present_rate_ma || !known(battery.remaining_capacity_mah)) {
+        return UNKNOWN_VALUE;
+    }
+
+    var left = battery.remaining_capacity_mah;
+    if (flow === State.CHARGING) {
+        if (!battery.last_full_charge_capacity_mah) {
+            return UNKNOWN_VALUE;
+        }
+        left = battery.last_full_charge_capacity_mah * target(battery) / 100 - left;
+    }
+    var minutes = left * 60 / battery.present_rate_ma;
+    return minutes > 0 && minutes <= MAX_MINUTES ? minutes : UNKNOWN_VALUE;
+}
+
+// From 10 minutes on in steps of 5: the load changes, single minutes would flicker.
+function roundMinutes(minutes) {
+    return minutes < 10 ? Math.max(1, Math.round(minutes)) : Math.round(minutes / 5) * 5;
+}
