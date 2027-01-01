@@ -7,6 +7,7 @@ import org.kde.kirigami as Kirigami
 import "Kante"
 import "js/Api.js" as Api
 import "js/Battery.js" as Battery
+import "js/ContextMenu.js" as ContextMenu
 import "js/Readings.js" as Readings
 
 PlasmoidItem {
@@ -61,6 +62,16 @@ PlasmoidItem {
         onSwitched: function(index, patch) { root.saveConfig(patch); }
     }
 
+    readonly property ContextMenu contextMenu: ContextMenu {
+        config: root.serviceReady ? root.configData : null
+        battery: root.powerData ? root.powerData.battery : null
+        onSaveRequested: function(patch) { root.saveConfig(patch); }
+        onFullChargeRequested: function(on) { on ? root.startFullCharge() : root.cancelFullCharge(); }
+    }
+    Plasmoid.contextualActions: contextMenu.actions
+    // Without background polling the settings are as old as the last look.
+    Plasmoid.onContextualActionsAboutToShow: root.pollData()
+
     // Computed
     property real cpuTemp: Readings.cpuTemp(thermalData)
     property int fanRpm: Readings.fanRpm(thermalData)
@@ -78,7 +89,9 @@ PlasmoidItem {
         if (cpuTemp >= 0) parts.push(i18n("CPU: %1 °C", Math.round(cpuTemp)));
         if (fanRpm >= 0) parts.push(i18n("Fan: %1 RPM", fanRpm));
         if (batterySoc >= 0) parts.push(i18n("Battery: %1%", batterySoc));
-        return parts.length > 0 ? parts.join(" | ") : i18n("Connected");
+        var readings = parts.length > 0 ? parts.join(" | ") : i18n("Connected");
+        var mode = ContextMenu.modeText(configData, function(text, arg) { return arg === undefined ? i18n(text) : i18n(text, arg); });
+        return mode !== "" ? readings + "\n" + mode : readings;
     }
 
     switchWidth: Kirigami.Units.gridUnit * 20
