@@ -15,8 +15,52 @@ Item {
 
     Component { id: editorComponent; UI.CurveEditor { width: 420; height: 220 } }
 
+    // Something to focus before and after the editor.
+    Component {
+        id: formComponent
+        Column {
+            Item { objectName: "before"; width: 10; height: 10; activeFocusOnTab: true }
+            UI.CurveEditor { objectName: "editor"; width: 420; height: 180; points: [[40, 0], [85, 100]] }
+            Item { objectName: "after"; width: 10; height: 10; activeFocusOnTab: true }
+        }
+    }
+
     TestCase {
         name: "CurveEditor"
+        when: windowShown
+
+        function focusedForm() {
+            var form = createTemporaryObject(formComponent, root);
+            waitForRendering(form);
+            findChild(form, "editor").forceActiveFocus();
+            return form;
+        }
+
+        // Tab walks the points, then leaves; it was trapped.
+        function test_tabLeavesAfterLastPoint() {
+            var form = focusedForm();
+            var editor = findChild(form, "editor");
+            keyClick(Qt.Key_Tab);
+            compare(editor.selectedIndex, 1);
+            verify(editor.activeFocus);
+            keyClick(Qt.Key_Tab);
+            verify(findChild(form, "after").activeFocus);
+
+            editor.forceActiveFocus();
+            keyClick(Qt.Key_Tab);
+            verify(editor.activeFocus, "the second visit starts at the first point");
+        }
+
+        function test_backtabLeavesBeforeFirstPoint() {
+            var form = focusedForm();
+            var editor = findChild(form, "editor");
+            editor.selectedIndex = 1;
+            keyClick(Qt.Key_Backtab, Qt.ShiftModifier);
+            compare(editor.selectedIndex, 0);
+            verify(editor.activeFocus);
+            keyClick(Qt.Key_Backtab, Qt.ShiftModifier);
+            verify(findChild(form, "before").activeFocus);
+        }
 
         readonly property real captionWidth: 40
 

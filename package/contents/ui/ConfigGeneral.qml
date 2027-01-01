@@ -12,6 +12,7 @@ KCM.SimpleKCM {
     id: generalKcm
 
     property alias cfg_pollIntervalMs: pollField.value
+    property alias cfg_debugBackgroundPolling: backgroundPollCheck.checked
     property alias cfg_visualStyle: styleCombo.currentIndex
     property alias cfg_compactDisplay: displayCombo.currentValue
     property alias cfg_compactShowIcon: showIconCheck.checked
@@ -73,6 +74,15 @@ KCM.SimpleKCM {
             to: 30000
             stepSize: 500
             editable: true
+        }
+
+        QQC2.CheckBox {
+            id: backgroundPollCheck
+            Kirigami.FormData.label: i18n("Popup closed:")
+            text: i18n("Keep the tray value up to date")
+            QQC2.ToolTip.text: i18n("Reads the values while the popup is closed too, five times less often (every 10 seconds by default). Off: the tray keeps the last value read.")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: 500
         }
 
         QQC2.CheckBox {

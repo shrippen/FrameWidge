@@ -56,6 +56,9 @@ if ! grep -q '^READY' "$MOCK_LOG"; then
 fi
 echo "mock backend on private bus $BUS_ADDRESS"
 
+# tst_ConfigGeneral.qml reads the defaults the package ships (config/main.xml).
+export QML_XHR_ALLOW_FILE_READ=1
+
 PATTERN="${1:-tst_*.qml}"
 FAILED=0
 for test_file in "$QML_DIR"/$PATTERN; do

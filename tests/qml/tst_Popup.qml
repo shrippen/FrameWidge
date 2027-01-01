@@ -3,6 +3,7 @@ import QtTest
 
 import "../../package/contents/ui" as UI
 import "../../package/contents/ui/js/Api.js" as Api
+import "../../package/contents/ui/Kante"
 import "MockBus.js" as MockBus
 
 // The whole popup against the mock backend, with main.qml's settings store.
@@ -37,6 +38,7 @@ Item {
     }
 
     UI.ServiceConfig { id: serviceConfig }
+    readonly property QtObject activityPresets: UI.ActivityPresets {}
 
     function saveConfig(patch, callback) { serviceConfig.save(patch, callback); }
     function setPowerProfile(name, callback) {}
@@ -84,6 +86,7 @@ Item {
             MockBus.call("Reset", function() { done = true; });
             tryVerify(function() { return done; }, 2000);
 
+            KanteStyle.kind = 0;
             root.saveError = "";
             root.cpuTemp = 55;
             plasmoid.configuration.compactOverlayBands = "";
@@ -120,6 +123,17 @@ Item {
             var done = false;
             MockBus.rejectSaves(message, function() { done = true; });
             tryVerify(function() { return done; }, 2000);
+        }
+
+        // The Kante title is wider than the platform's: it was cut to "FRAME…".
+        function test_kanteTitleIsWhole() {
+            var heading = findItem(popup, function(item) { return item.pageTitle === true; });
+            for (var kind = 1; kind <= 2; kind++) {
+                KanteStyle.kind = kind;
+                waitForRendering(popup);
+                var drawn = findItem(heading, function(item) { return item.truncated !== undefined && item.visible && item !== heading; });
+                verify(!drawn.truncated, "style " + kind + ": " + drawn.width + " of " + drawn.implicitWidth);
+            }
         }
 
         // One temperature, one color: tray number, tray dot, popup header.

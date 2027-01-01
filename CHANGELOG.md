@@ -29,6 +29,13 @@ The widget tells you what you would otherwise miss: a hot CPU, a new version, a 
 - A sensor has the same color on the Sensors and the Fan tab (System style).
 - The temperature dots in the popup's header and on the tray icon follow the color bands you set for the tray. At 82 °C the tray number was red and the dot in the popup yellow. With the default bands the dots turn yellow above 60 °C (was 70) and red above 80 °C (was 85). With "Icon only" the settings show the temperature bands too.
 - The website in the widget's About page is FrameWidge's own, no longer that of framework-control.
+- The tray value stays current with the popup closed, read every 10 seconds. It stood still; switch this off on the General settings page (before: "Debug" on System Info).
+- The marker on the fan curve shows the sensor the service goes by when none is chosen or the chosen ones are gone: the hottest one, not the CPU's.
+- A fan curve preset of a Plasma Activity is loaded when you change to that Activity, also with the popup never opened. Logging in no longer replaces your settings with it.
+- The Battery tab says why nothing flows on AC ("Not charging, limit reached", "Full") instead of "-0.00 W". A value that cannot be read shows "—".
+- Deselecting all sensors on the Sensors tab stays that way; all came back after a moment.
+- Tab and Shift+Tab leave the fan curve editor after the last and before the first point.
+- Kante styles: the title "FrameWidge" and the headings on the Battery tab are no longer cut off.
 
 ### Deutsch
 
@@ -57,6 +64,13 @@ Das Widget meldet, was dir sonst entgeht: eine heiße CPU, eine neue Version, ei
 - Ein Sensor hat auf den Seiten Sensoren und Lüfter dieselbe Farbe (Stil System).
 - Die Temperaturpunkte in der Kopfzeile des Popups und auf dem Leistensymbol folgen den Farbstufen, die du für die Leiste einstellst. Bei 82 °C war die Zahl in der Leiste rot und der Punkt im Popup gelb. Mit den Vorgaben werden die Punkte über 60 °C gelb (bisher 70) und über 80 °C rot (bisher 85). Auch bei „Nur Symbol“ zeigen die Einstellungen die Temperaturstufen.
 - Die Webseite in den Widget-Infos ist die von FrameWidge, nicht mehr die von framework-control.
+- Der Wert in der Leiste bleibt auch bei geschlossenem Popup aktuell, alle 10 Sekunden gelesen. Er blieb stehen; abschaltbar auf der Einstellungsseite „Allgemein“ (bisher „Debug“ unter Systeminfo).
+- Die Markierung auf der Lüfterkurve zeigt den Sensor, nach dem sich der Dienst richtet, wenn keiner gewählt ist oder die gewählten fehlen: den heißesten, nicht den der CPU.
+- Das Lüfterkurven-Preset einer Plasma-Aktivität wird beim Wechsel zu ihr geladen, auch wenn das Popup nie offen war. Beim Anmelden ersetzt es deine Einstellungen nicht mehr.
+- Die Akkuseite sagt, warum am Netz nichts fließt („Lädt nicht, Limit erreicht“, „Voll“), statt „-0.00 W“. Nicht lesbare Werte stehen als „—“ da.
+- Alle Sensoren auf der Seite Sensoren abzuwählen bleibt dabei; nach einem Moment waren wieder alle gewählt.
+- Tab und Umschalt+Tab verlassen den Kurveneditor hinter dem letzten und vor dem ersten Punkt.
+- Kante-Stile: Der Titel „FrameWidge“ und die Überschriften der Akkuseite werden nicht mehr abgeschnitten.
 
 ## [1.4.1] — 2026-11-09
 

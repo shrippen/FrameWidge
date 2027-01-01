@@ -7,6 +7,7 @@ import org.kde.kirigami as Kirigami
 
 import "Kante"
 import "KantePlasma"
+import "js/Battery.js" as Battery
 
 ColumnLayout {
     id: batteryPage
@@ -94,6 +95,23 @@ ColumnLayout {
     function scheduleChargeLimitApply() { chargeLimitDebounce.restart(); }
     function scheduleRateLimitApply() { rateLimitDebounce.restart(); }
 
+    // "+12.00 W" charging, "-8.00 W" discharging, else why nothing flows.
+    function powerText() {
+        switch (Battery.state(battery)) {
+        case Battery.State.CHARGING: return wattsText("+");
+        case Battery.State.DISCHARGING: return wattsText("-");
+        case Battery.State.LIMIT_REACHED: return i18n("Not charging, limit reached");
+        case Battery.State.FULL: return i18n("Full");
+        case Battery.State.IDLE: return i18n("Not charging");
+        default: return "—";
+        }
+    }
+
+    function wattsText(sign) {
+        var watts = Battery.watts(battery);
+        return watts === Battery.UNKNOWN_VALUE ? "—" : sign + watts.toFixed(2) + " W";
+    }
+
     // --- Info bar ---
     Kirigami.FormLayout {
         Layout.fillWidth: true
@@ -101,17 +119,12 @@ ColumnLayout {
 
         PlasmaComponents.Label {
             Kirigami.FormData.label: i18n("State of Charge:")
-            text: battery && battery.percentage !== undefined ? battery.percentage + "%" : "—"
+            text: battery && Battery.known(battery.percentage) ? battery.percentage + "%" : "—"
         }
 
         PlasmaComponents.Label {
             Kirigami.FormData.label: i18n("Power:")
-            text: {
-                if (!battery || battery.present_rate_ma === undefined || battery.present_voltage_mv === undefined) return "—";
-                var watts = (battery.present_rate_ma * battery.present_voltage_mv) / 1000000;
-                var sign = battery.charging ? "+" : "-";
-                return sign + watts.toFixed(2) + " W";
-            }
+            text: batteryPage.powerText()
         }
 
         PlasmaComponents.Label {
@@ -125,17 +138,17 @@ ColumnLayout {
 
         PlasmaComponents.Label {
             Kirigami.FormData.label: i18n("Cycles:")
-            text: battery && battery.cycle_count !== undefined ? battery.cycle_count : "—"
+            text: battery && Battery.known(battery.cycle_count) ? battery.cycle_count : "—"
         }
 
         PlasmaComponents.Label {
             Kirigami.FormData.label: i18n("Charge Limit:")
-            text: battery && battery.charge_limit_max_pct !== undefined ? battery.charge_limit_max_pct + "%" : "—"
+            text: battery && Battery.known(battery.charge_limit_max_pct) ? battery.charge_limit_max_pct + "%" : "—"
         }
 
         PlasmaComponents.Label {
             Kirigami.FormData.label: i18n("AC:")
-            text: battery && battery.ac_present !== undefined ? (battery.ac_present ? i18n("Plugged in") : i18n("On battery")) : "—"
+            text: battery && Battery.known(battery.ac_present) ? (battery.ac_present ? i18n("Plugged in") : i18n("On battery")) : "—"
         }
     }
 
@@ -161,6 +174,7 @@ ColumnLayout {
 
     // --- Charge Limit Control ---
     KantePlasmaHeading {
+        Layout.fillWidth: true
         Layout.leftMargin: Kirigami.Units.smallSpacing
         level: 5
         text: i18n("Charge Limit")
@@ -234,6 +248,7 @@ ColumnLayout {
 
     // --- Charge Rate Control ---
     KantePlasmaHeading {
+        Layout.fillWidth: true
         Layout.leftMargin: Kirigami.Units.smallSpacing
         level: 5
         text: i18n("Charge Rate Limit")

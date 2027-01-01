@@ -66,7 +66,7 @@ mock.INITIAL_CONFIG["fan"]["curve"]["sensors"] = [SENSOR_NAMES[HW["fan"]["sensor
 mock.INITIAL_CONFIG["battery"]["charge_limit_max_pct"] = {"enabled": True, "value": HW["charge_limit"]}
 
 mock.POWER["battery"].update({
-    "percentage": HW["battery_percent"], "ac_present": True, "charging": True,
+    "percentage": HW["battery_percent"], "ac_present": True, "charging": True, "discharging": False,
     "present_rate_ma": HW["charging"]["rate_ma"], "present_voltage_mv": HW["charging"]["voltage_mv"], "cycle_count": HW["cycle_count"],
     "design_capacity_mah": round(HW["design_capacity_mwh"] / HW["nominal_voltage"]),
     "last_full_charge_capacity_mah": round(HW["full_capacity_mwh"] / HW["nominal_voltage"]),

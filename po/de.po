@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 14:34+0100\n"
+"POT-Creation-Date: 2027-01-01 14:45+0100\n"
 "Language-Team: German\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -16,6 +16,9 @@ msgstr "Allgemein"
 
 msgid "System Info"
 msgstr "Systeminfo"
+
+msgid "(unnamed activity)"
+msgstr "(Aktivität ohne Namen)"
 
 msgctxt "color band: everything above N"
 msgid "Above %1:"
@@ -48,6 +51,15 @@ msgstr "Bereich hinzufügen"
 
 msgid "Reset to defaults"
 msgstr "Auf Standard zurücksetzen"
+
+msgid "Not charging, limit reached"
+msgstr "Lädt nicht, Limit erreicht"
+
+msgid "Full"
+msgstr "Voll"
+
+msgid "Not charging"
+msgstr "Lädt nicht"
 
 msgid "State of Charge:"
 msgstr "Ladestand:"
@@ -163,6 +175,19 @@ msgstr "Kante Light"
 msgid "Poll interval (ms):"
 msgstr "Abfrageintervall (ms):"
 
+msgid "Popup closed:"
+msgstr "Popup geschlossen:"
+
+msgid "Keep the tray value up to date"
+msgstr "Wert in der Leiste aktuell halten"
+
+msgid ""
+"Reads the values while the popup is closed too, five times less often (every "
+"10 seconds by default). Off: the tray keeps the last value read."
+msgstr ""
+"Liest die Werte auch bei geschlossenem Popup, fünfmal seltener (ab Werk alle "
+"10 Sekunden). Aus: Die Leiste behält den zuletzt gelesenen Wert."
+
 msgid "Heat warning:"
 msgstr "Hitzewarnung:"
 
@@ -277,22 +302,6 @@ msgstr "framework_tool:"
 msgid "Telemetry poll (ms):"
 msgstr "Telemetrie-Abfrage (ms):"
 
-msgid "Debug"
-msgstr "Fehlersuche"
-
-msgid "Background polling:"
-msgstr "Abfrage im Hintergrund:"
-
-msgid "Keep polling while the popup is closed"
-msgstr "Auch bei geschlossenem Popup abfragen"
-
-msgid ""
-"Keeps the tray readout live with the popup closed. Off by default because "
-"the service logs every request to the journal."
-msgstr ""
-"Hält die Anzeige im Systemabschnitt aktuell, auch wenn das Popup geschlossen "
-"ist. Standardmäßig aus, weil der Dienst jede Anfrage ins Journal schreibt."
-
 msgid "Service Logs"
 msgstr "Dienstprotokoll"
 
@@ -316,21 +325,19 @@ msgstr "Lüfterkurve bearbeiten, gewählter Punkt: %1 °C → %2 %"
 
 msgid ""
 "Click to add a point, drag to move it, double-click to remove it. Use arrow "
-"keys to fine-tune the selected point, Tab to select another, Delete to "
-"remove it."
+"keys to fine-tune the selected point, Tab and Shift+Tab to select another or "
+"to leave the editor, Delete to remove it."
 msgstr ""
 "Klicken fügt einen Punkt hinzu, Ziehen verschiebt ihn, Doppelklick entfernt "
-"ihn. Mit den Pfeiltasten den gewählten Punkt fein einstellen, mit Tab einen "
-"anderen wählen, mit Entf entfernen."
+"ihn. Mit den Pfeiltasten den gewählten Punkt fein einstellen, mit Tab und "
+"Umschalt+Tab einen anderen wählen oder den Editor verlassen, mit Entf "
+"entfernen."
 
 msgid "%1°C → %2%"
 msgstr "%1 °C → %2 %"
 
 msgid "Fan %1"
 msgstr "Lüfter %1"
-
-msgid "(unnamed activity)"
-msgstr "(Aktivität ohne Namen)"
 
 msgid "Mode: Auto"
 msgstr "Modus: Automatisch"
@@ -573,6 +580,9 @@ msgstr ""
 msgid "Sensors:"
 msgstr "Sensoren:"
 
+msgid "No sensor selected"
+msgstr "Kein Sensor gewählt"
+
 msgid "Sensor temperature chart, no data yet"
 msgstr "Temperaturverlauf der Sensoren, noch keine Daten"
 
@@ -597,6 +607,32 @@ msgid ""
 msgstr ""
 "Die CPU ist seit %2 Sekunden über %1 °C, jetzt %3 °C. Prüfe die Lüfterkurve "
 "und die Lüftungsschlitze."
+
+#~ msgid "Debug"
+#~ msgstr "Fehlersuche"
+
+#~ msgid "Background polling:"
+#~ msgstr "Abfrage im Hintergrund:"
+
+#~ msgid "Keep polling while the popup is closed"
+#~ msgstr "Auch bei geschlossenem Popup abfragen"
+
+#~ msgid ""
+#~ "Keeps the tray readout live with the popup closed. Off by default because "
+#~ "the service logs every request to the journal."
+#~ msgstr ""
+#~ "Hält die Anzeige im Systemabschnitt aktuell, auch wenn das Popup "
+#~ "geschlossen ist. Standardmäßig aus, weil der Dienst jede Anfrage ins "
+#~ "Journal schreibt."
+
+#~ msgid ""
+#~ "Click to add a point, drag to move it, double-click to remove it. Use "
+#~ "arrow keys to fine-tune the selected point, Tab to select another, Delete "
+#~ "to remove it."
+#~ msgstr ""
+#~ "Klicken fügt einen Punkt hinzu, Ziehen verschiebt ihn, Doppelklick "
+#~ "entfernt ihn. Mit den Pfeiltasten den gewählten Punkt fein einstellen, "
+#~ "mit Tab einen anderen wählen, mit Entf entfernen."
 
 #~ msgid ""
 #~ "Calibrate to enable accurate RPM overlay.\n"
