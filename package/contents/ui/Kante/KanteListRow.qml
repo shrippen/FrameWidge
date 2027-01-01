@@ -1,11 +1,12 @@
 import QtQuick
+import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import "."
 
 /**
  * A row of a list: a leading figure (`leadingText`, e.g. a time), a marker (`marker`, e.g. a
  * KanteSwatch), the text with an optional `subtitle` line, a count badge and a meta figure.
- * Selected = cyan tint with a bar, hover = tint step 1, pressed = tint step 2, keyboard
+ * Selected = cyan tint with a bar, hover = tint step 1 with the bar growing in (not in System), pressed = tint step 2, keyboard
  * focus = a ring inside, `dropTarget` = cyan tint with a dashed cyan frame (something is
  * dragged over it). The badge (`count`) turns cyan with the selection; `countKind` Error makes
  * it red (e.g. failed jobs). `trailing` holds items after the meta figure (an arrow, an icon).
@@ -16,6 +17,10 @@ import "."
  *   focusOnClick    a tap takes the keyboard focus (off where the list keeps it)
  *   disabledReason  when disabled, shown as the second line, so it is readable on touch too
  *                   (a disabled item gets no hover, so a tooltip would never show)
+ * A focusable `trailing` control (1.51, e.g. a KanteInfoTip "?"): Tab reaches the row, then the
+ * control; Shift+Tab from the row's first control goes to its row (from a later one to the
+ * control before it). Leaving the row, the control gives up
+ * the row's focus, so Tab into the row stops at the row again.
  */
 FocusScope {
     id: row
@@ -23,6 +28,11 @@ FocusScope {
     enum CountKind {
         Quiet,
         Error
+    }
+
+    enum Overflow {
+        Elide,     // one line each, cut with "…"
+        Wrap       // as many lines as the texts need
     }
 
     enum Density {
@@ -46,9 +56,18 @@ FocusScope {
     property bool focusOnClick: true
     property string disabledReason: ""
     property int density: KanteListRow.Density.Normal
+    /** Opt-in (1.78): the meta figure and `trailing` go under the texts when these would get less than this width. 0 = never. */
+    property real minTextWidth: 0
+    /** Text and subtitle longer than their room (1.81): Elide (default) or Wrap; the row grows. */
+    property int overflow: KanteListRow.Overflow.Elide
+    /** The meta figure and `trailing` sit under the texts, because the row is too narrow. */
+    readonly property bool stacked: minTextWidth > 0 && tail.visible && width < inlineNeed()
     readonly property bool pressed: tap.active
     default property alias marker: markerSlot.data
-    /** Items at the right end, after the meta figure (e.g. a chevron or an icon). */
+    /**
+     * Items at the right end, after the meta figure (e.g. a chevron or an icon). The row is as high
+     * as the highest, a hidden one too; do not bind an item's height to the row's.
+     */
     property alias trailing: trailingSlot.data
     signal clicked()
 
@@ -58,8 +77,67 @@ FocusScope {
                                           : (density === KanteListRow.Density.Comfortable ? KanteStyle.heightLarge : KanteStyle.heightMedium)
 
     implicitWidth: KanteStyle.unit(320)
-    implicitHeight: Math.max(densityHeight, texts.implicitHeight + KanteStyle.unit(density === KanteListRow.Density.Dense ? 4 : 12))
+    // As high as its texts with room around them, and never lower than an item beside them.
+    // Stacked, the tail starts below the higher of text and marker.
+    implicitHeight: stacked
+        ? Math.max(densityHeight, Math.max(texts.implicitHeight, markerSlot.implicitHeight)
+                                  + body.spacing + tail.implicitHeight + metrics.around)
+        : Math.max(densityHeight, texts.implicitHeight + metrics.around, markerSlot.implicitHeight, tail.implicitHeight)
     activeFocusOnTab: true
+
+    QtObject {
+        id: metrics
+        readonly property real margin: KanteStyle.unit(12)
+        readonly property real gap: KanteStyle.unit(10)
+        readonly property real around: KanteStyle.unit(row.density === KanteListRow.Density.Dense ? 4 : 12)
+        readonly property real stackGap: KanteStyle.unit(4)
+        readonly property bool wraps: row.stacked || row.overflow === KanteListRow.Overflow.Wrap
+    }
+
+    // Width the row needs to keep everything on one line: the fixed items, the tail and the
+    // least width of the texts, with the margins and the gaps between them.
+    // [leading] [marker] [texts >= minTextWidth] [badge] [meta, trailing]
+    function inlineNeed() {
+        const items = [leadingFigure, markerSlot, badgeBox, tail]
+        let need = row.minTextWidth + 2 * metrics.margin
+        for (let i = 0; i < items.length; i++) {
+            if (!items[i].visible) {
+                continue
+            }
+            need += (items[i] === leadingFigure ? leadingFigure.Layout.preferredWidth : items[i].implicitWidth) + metrics.gap
+        }
+        return need
+    }
+
+    // Whether a popup stacked above the row (a sheet, a dialog, a drawer) lies at scene point
+    // `at` (1.61.1). The passive tap below also sees presses that a TapHandler in the popup took.
+    // Only popups count: Kirigami and apps keep other items in the overlay (passive
+    // notifications, toasts). A row inside a popup only yields to popups drawn above its own
+    // (higher z, or the same z and opened later).
+    function underPopup(at) {
+        const overlay = QQC2.Overlay.overlay
+        if (!overlay || !overlay.visible) {
+            return false
+        }
+        let own = -1
+        for (let p = row; p && p.parent; p = p.parent) {
+            if (p.parent === overlay) {
+                own = overlay.children.indexOf(p)
+                break
+            }
+        }
+        const ownZ = own >= 0 ? overlay.children[own].z : -Infinity
+        for (let i = 0; i < overlay.children.length; i++) {
+            const c = overlay.children[i]
+            // Above the row's own popup: a higher z, or the same z and opened later (drawn later).
+            const above = c.z > ownZ || (c.z === ownZ && i > own)
+            if (i !== own && above && c.visible && c.opacity > 0 && String(c).startsWith("QQuickPopupItem")
+                    && c.contains(c.mapFromItem(null, at.x, at.y))) {
+                return true
+            }
+        }
+        return false
+    }
 
     /** A tap: takes the focus (`focusOnClick`) and emits `clicked`. */
     function activate() {
@@ -72,6 +150,50 @@ FocusScope {
     Keys.onReturnPressed: clicked()
     Keys.onSpacePressed: clicked()
 
+    // A focus scope hands its focus on to the child that had it last: once a trailing "?" had
+    // the focus, Tab into the row went straight to the "?" (Kontra QA 28.10., P7). Leaving the
+    // row, the children give the focus up.
+    onActiveFocusChanged: {
+        if (activeFocus) {
+            const start = row.nextItemInFocusChain(true)
+            guard(trailingSlot, start)
+            guard(markerSlot, start)
+            return
+        }
+        dropFocus(trailingSlot)
+        dropFocus(markerSlot)
+    }
+    function dropFocus(item) {
+        for (let i = 0; i < item.children.length; i++) {
+            const c = item.children[i]
+            c.focus = false
+            dropFocus(c)
+        }
+    }
+
+    // Shift+Tab from the row's first control goes to the row; Qt passed over the row to the
+    // control before it. Qt moves the focus in the control's own key handling, before the event
+    // reaches the row, so that stop (`start`, the row's next in the focus chain) gets the
+    // handler, once; a later control goes back to the one before it as usual.
+    function guard(item, start) {
+        for (let i = 0; i < item.children.length; i++) {
+            const c = item.children[i]
+            if (c.activeFocusOnTab) {
+                c.Keys.backtabPressed.disconnect(backFromChild)
+                if (c === start) {
+                    c.Keys.backtabPressed.connect(backFromChild)
+                }
+            }
+            guard(c, start)
+        }
+    }
+    function backFromChild(event) {
+        event.accepted = true
+        dropFocus(trailingSlot)
+        dropFocus(markerSlot)
+        row.forceActiveFocus(Qt.BacktabFocusReason)
+    }
+
     Rectangle {
         anchors.fill: parent
         color: row.dropTarget ? KanteStyle.tintHighlight2Color
@@ -79,7 +201,18 @@ FocusScope {
              : row.pressed ? KanteStyle.tint2Color
              : (hover.hovered ? KanteStyle.tint1Color : "transparent")
     }
-    Rectangle { visible: row.selected; width: 3; height: parent.height; color: KanteStyle.focusColor }
+    // The stripe: on a selected row at once, under the pointer it grows from the middle (not in System).
+    Rectangle {
+        objectName: "listRowStripe"
+        property real grown: hover.hovered && KanteStyle.active ? 1 : 0
+        Behavior on grown {
+            NumberAnimation { duration: KanteStyle.durationFast; easing.type: Easing.OutCubic }
+        }
+        anchors.verticalCenter: parent.verticalCenter
+        width: 3
+        height: parent.height * (row.selected ? 1 : grown)
+        color: KanteStyle.focusColor
+    }
     Rectangle { visible: row.rule; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: KanteStyle.ruleColor }
     KanteDropZone {
         anchors.fill: parent
@@ -94,92 +227,122 @@ FocusScope {
         border.color: KanteStyle.focusColor
     }
 
-    RowLayout {
+    ColumnLayout {
+        id: body
         anchors.fill: parent
-        anchors.leftMargin: KanteStyle.unit(12)
-        anchors.rightMargin: KanteStyle.unit(12)
-        spacing: KanteStyle.unit(10)
+        anchors.leftMargin: metrics.margin
+        anchors.rightMargin: metrics.margin
+        spacing: metrics.stackGap
         opacity: row.enabled ? 1 : 0.5
 
-        Text {
-            visible: row.leadingText !== ""
-            Layout.preferredWidth: row.leadingWidth > 0 ? row.leadingWidth : implicitWidth
-            Layout.alignment: Qt.AlignVCenter
-            text: row.leadingText
-            color: row.selected ? KanteStyle.strongTextColor : KanteStyle.mutedTextColor
-            font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize * 0.9, false)
-        }
-        Item {
-            id: markerSlot
-            visible: childrenRect.width > 0
-            implicitWidth: childrenRect.width
-            implicitHeight: childrenRect.height
-            Layout.alignment: Qt.AlignVCenter
-        }
-        ColumnLayout {
-            id: texts
+        RowLayout {
+            id: line
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-            spacing: 0
-            Text {
+            Layout.fillHeight: true
+            spacing: metrics.gap
+
+            KanteText {
+                id: leadingFigure
+                visible: row.leadingText !== ""
+                Layout.preferredWidth: row.leadingWidth > 0 ? row.leadingWidth : implicitWidth
+                Layout.alignment: Qt.AlignVCenter
+                text: row.leadingText
+                color: row.selected ? KanteStyle.strongTextColor : KanteStyle.mutedTextColor
+                font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize * 0.9, false)
+            }
+            Item {
+                id: markerSlot
+                visible: childrenRect.width > 0
+                implicitWidth: childrenRect.width
+                implicitHeight: childrenRect.height
+                Layout.alignment: Qt.AlignVCenter
+            }
+            ColumnLayout {
+                id: texts
                 Layout.fillWidth: true
-                text: row.text
-                color: KanteStyle.textColor
-                font: KanteStyle.defaultFont
-                elide: Text.ElideRight
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 0
+                KanteText {
+                    objectName: "listRowText"
+                    Layout.fillWidth: true
+                    text: row.text
+                    color: KanteStyle.textColor
+                    font: KanteStyle.defaultFont
+                    wrapMode: metrics.wraps ? Text.Wrap : Text.NoWrap
+                    elide: metrics.wraps ? Text.ElideNone : Text.ElideRight
+                }
+                KanteText {
+                    objectName: "listRowSubtitle"
+                    visible: row.secondLine !== ""
+                    Layout.fillWidth: true
+                    text: row.secondLine
+                    color: !row.enabled && row.disabledReason !== "" ? KanteStyle.neutralTextColor : KanteStyle.mutedTextColor
+                    font: KanteStyle.smallFont
+                    wrapMode: metrics.wraps ? Text.Wrap : Text.NoWrap
+                    elide: metrics.wraps ? Text.ElideNone : Text.ElideRight
+                }
             }
-            Text {
-                visible: row.secondLine !== ""
-                Layout.fillWidth: true
-                text: row.secondLine
-                color: !row.enabled && row.disabledReason !== "" ? KanteStyle.neutralTextColor : KanteStyle.mutedTextColor
-                font: KanteStyle.smallFont
-                elide: Text.ElideRight
+            // Count badge: quiet, cyan on the selected row.
+            Rectangle {
+                id: badgeBox
+                visible: row.count !== ""
+                Layout.alignment: Qt.AlignVCenter
+                implicitWidth: Math.max(KanteStyle.unit(20), badge.implicitWidth + KanteStyle.unit(10))
+                implicitHeight: KanteStyle.unit(18)
+                readonly property bool error: row.countKind === KanteListRow.CountKind.Error
+                color: error ? KanteStyle.negativeTextColor : (row.selected ? KanteStyle.focusColor : KanteStyle.tint2Color)
+                KanteText {
+                    id: badge
+                    anchors.centerIn: parent
+                    text: row.count
+                    color: parent.error || row.selected ? KanteStyle.onStateColor : KanteStyle.textColor
+                    font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, true)
+                }
             }
         }
-        // Count badge: quiet, cyan on the selected row.
-        Rectangle {
-            visible: row.count !== ""
-            Layout.alignment: Qt.AlignVCenter
-            implicitWidth: Math.max(KanteStyle.unit(20), badge.implicitWidth + KanteStyle.unit(10))
-            implicitHeight: KanteStyle.unit(18)
-            readonly property bool error: row.countKind === KanteListRow.CountKind.Error
-            color: error ? KanteStyle.negativeTextColor : (row.selected ? KanteStyle.focusColor : KanteStyle.tint2Color)
-            Text {
-                id: badge
-                anchors.centerIn: parent
-                text: row.count
-                color: parent.error || row.selected ? KanteStyle.onStateColor : KanteStyle.textColor
-                font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, true)
+
+        // Meta figure and trailing items: at the right end of the line, or, when the row is
+        // `stacked`, under the texts. Moved by its parent, so the items keep their focus.
+        RowLayout {
+            id: tail
+            parent: row.stacked ? body : line
+            visible: row.meta !== "" || trailingSlot.childrenRect.width > 0
+            spacing: metrics.gap
+            Layout.alignment: row.stacked ? Qt.AlignLeft : Qt.AlignVCenter
+            Layout.leftMargin: row.stacked ? texts.x : 0
+
+            KanteText {
+                visible: row.meta !== ""
+                text: row.meta
+                color: KanteStyle.mutedTextColor
+                font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, false)
             }
-        }
-        Text {
-            visible: row.meta !== ""
-            text: row.meta
-            color: KanteStyle.mutedTextColor
-            font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, false)
-        }
-        Item {
-            id: trailingSlot
-            visible: childrenRect.width > 0
-            implicitWidth: childrenRect.width
-            implicitHeight: childrenRect.height
-            Layout.alignment: Qt.AlignVCenter
+            Item {
+                id: trailingSlot
+                visible: childrenRect.width > 0
+                implicitWidth: childrenRect.width
+                implicitHeight: childrenRect.height
+                Layout.alignment: Qt.AlignVCenter
+            }
         }
     }
 
     HoverHandler { id: hover }
     // A tap, seen passively: a TapHandler would keep the press from an ItemDelegate or
-    // MouseArea underneath. Released inside, not dragged (a flick is no tap).
+    // MouseArea underneath. Released inside, not dragged (a flick is no tap). In scene
+    // coordinates: once a ListView grabbed the press, `position` came in another item's
+    // (Qt 6.11), and every row but the first lost its taps (lmix, 29.10.2026).
     PointHandler {
         id: tap
         onGrabChanged: function (transition, point) {
             if (transition !== PointerDevice.UngrabPassive || point.state !== EventPoint.Released) {
                 return
             }
-            var p = point.position
-            var moved = Math.hypot(p.x - point.pressPosition.x, p.y - point.pressPosition.y)
-            if (moved > Qt.styleHints.startDragDistance || !row.contains(p)) {
+            const at = point.scenePosition
+            const from = point.scenePressPosition
+            const moved = Math.hypot(at.x - from.x, at.y - from.y)
+            if (moved > Qt.styleHints.startDragDistance || !row.contains(row.mapFromItem(null, at.x, at.y))
+                    || row.underPopup(from)) {
                 return
             }
             row.activate()

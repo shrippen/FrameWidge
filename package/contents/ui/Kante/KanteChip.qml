@@ -18,6 +18,8 @@ import "."
  * the text colour and the square gets a frame (`nearGround`, as KanteSwatch). The cross has a
  * touch target of 32 units without making the chip bigger.
  *   interactive  false: a plain label (a state, a topic): no focus, no tap, no hover
+ *   choice       (1.69) one of a set the app holds (a grade): a tap only emits `clicked`, and
+ *                `checked` stays the app's binding (a filter toggles itself and breaks it)
  *   toolTip      shown on hover (a full path behind a short name); without it the name is the
  *                tooltip only while it is elided
  */
@@ -33,6 +35,7 @@ Item {
     property bool compact: false
     property string removeText: qsTr("Remove %1")
     property bool interactive: true
+    property bool choice: false
     property string toolTip: ""
     readonly property bool hovered: hover.hovered
     signal clicked()
@@ -45,27 +48,29 @@ Item {
     readonly property color ink: checked ? KanteStyle.onStateColor : (nearGround ? KanteStyle.textColor : chipColor)
     readonly property color edge: nearGround ? KanteStyle.frameColor : chipColor
     /** The name is shown (false when compact or squeezed below a few letters). */
-    readonly property bool textShown: !compact && textRoom >= Math.min(KanteStyle.unit(20), Math.ceil(labelMetrics.advanceWidth))
+    readonly property bool textShown: !compact && textRoom >= Math.min(KanteStyle.unit(20), Math.ceil(natural.implicitWidth))
     readonly property real textRoom: width - KanteStyle.unit(16) - squareSize - row.spacing
                                      - (iconName !== "" ? iconSize + row.spacing : 0)
-                                     - (removable ? cross.implicitWidth + row.spacing : 0)
+                                     - (removable ? Math.ceil(cross.implicitWidth) + row.spacing : 0)
 
     implicitHeight: compact ? KanteStyle.unit(14) : KanteStyle.unit(24)
     implicitWidth: compact ? implicitHeight
-                           : KanteStyle.unit(16) + squareSize + row.spacing + Math.ceil(labelMetrics.advanceWidth)
+                           : KanteStyle.unit(16) + squareSize + row.spacing + Math.ceil(natural.implicitWidth)
                              + (iconName !== "" ? iconSize + row.spacing : 0)
-                             + (removable ? cross.implicitWidth + row.spacing : 0)
+                             + (removable ? Math.ceil(cross.implicitWidth) + row.spacing : 0)
     activeFocusOnTab: interactive
 
     // Natural width of the name: the elided label's own implicitWidth follows its width.
-    TextMetrics {
-        id: labelMetrics
+    // A Text measures as the label does (TextMetrics.advanceWidth can be narrower).
+    KanteText {
+        id: natural
+        visible: false
         font: label.font
         text: chip.text
     }
 
     function activate() {
-        if (checkable) {
+        if (checkable && !choice) {
             checked = !checked
         }
         clicked()
@@ -79,12 +84,12 @@ Item {
         }
     }
 
-    Rectangle {
+    KanteCard.Box {
         anchors.fill: parent
         visible: !chip.compact
-        color: chip.checked ? chip.chipColor : (hover.hovered && chip.interactive ? KanteStyle.tint1Color : "transparent")
-        border.width: 1
-        border.color: chip.edge
+        fill: chip.checked ? chip.chipColor : (hover.hovered && chip.interactive ? KanteStyle.tint1Color : "transparent")
+        lineWidth: 1
+        line: chip.edge
     }
     // Compact: the colour square alone, framed so dark colours stay visible.
     Rectangle {
@@ -94,13 +99,12 @@ Item {
         border.width: chip.nearGround || chip.checked ? 1 : 0
         border.color: chip.checked ? KanteStyle.strongTextColor : KanteStyle.frameColor
     }
-    Rectangle {
+    KanteCard.Box {
         anchors.fill: parent
         anchors.margins: -3
         visible: chip.activeFocus
-        color: "transparent"
-        border.width: 2
-        border.color: KanteStyle.focusColor
+        lineWidth: 2
+        line: KanteStyle.focusColor
     }
 
     RowLayout {
@@ -119,18 +123,18 @@ Item {
             border.width: chip.nearGround && !chip.checked ? 1 : 0
             border.color: KanteStyle.textColor
         }
-        Kirigami.Icon {
+        KanteIcon {
             id: icon
             visible: chip.iconName !== ""
             Layout.preferredWidth: chip.iconSize
             Layout.preferredHeight: chip.iconSize
             Layout.minimumWidth: chip.iconSize
-            source: chip.iconName
+            iconSource: chip.iconName
             color: chip.ink
-            isMask: true
         }
-        Text {
+        KanteText {
             id: label
+            objectName: "chipLabel"
             visible: chip.textShown
             Layout.fillWidth: true
             text: chip.text
@@ -139,7 +143,7 @@ Item {
             font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, false)
         }
         Item { visible: !chip.textShown; Layout.fillWidth: true }
-        Text {
+        KanteText {
             id: cross
             visible: chip.removable
             text: "×"
@@ -164,7 +168,7 @@ Item {
     HoverHandler { id: hover; cursorShape: chip.interactive ? Qt.PointingHandCursor : Qt.ArrowCursor }
     TapHandler { enabled: chip.interactive; onTapped: chip.activate() }
     QQC2.ToolTip.visible: hover.hovered && (chip.toolTip !== "" || (!chip.textShown && chip.text !== ""))
-    QQC2.ToolTip.text: chip.toolTip !== "" ? chip.toolTip : chip.text
+    QQC2.ToolTip.text: KanteStyle.tipText(chip.toolTip !== "" ? chip.toolTip : chip.text)
     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
     Accessible.role: !chip.interactive ? Accessible.StaticText : (chip.checkable ? Accessible.CheckBox : Accessible.Button)
     Accessible.name: chip.text

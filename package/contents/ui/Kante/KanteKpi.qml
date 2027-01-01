@@ -23,13 +23,20 @@ Column {
 
     spacing: 2
 
-    Text {
+    // One name for screen readers: "Practised: 7 min", not two loose texts (1.36).
+    Accessible.role: Accessible.StaticText
+    Accessible.name: label.length > 0 ? label + ": " + value : value
+    Accessible.description: delta
+
+    KanteText {
+        Accessible.ignored: true
         text: kpi.value
         color: KanteStyle.strongTextColor
         font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 2.6)
     }
-    Text {
-        text: kpi.label
+    KanteText {
+        Accessible.ignored: true
+        text: KanteStyle.caps(kpi.label, font)
         color: KanteStyle.mutedTextColor
         font: KanteStyle.labelFont()
     }
@@ -61,7 +68,8 @@ Column {
             }
             Component.onCompleted: requestPaint()
         }
-        Text {
+        KanteText {
+            Accessible.ignored: true
             text: kpi.delta
             color: parent.tone
             font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, false)

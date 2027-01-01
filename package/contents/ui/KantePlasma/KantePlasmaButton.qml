@@ -19,6 +19,12 @@ import "../Kante"
  * In Kante the Plasma frame and content stay (they size the button) but are
  * hidden; frame, icon and text are drawn here, so disabled buttons fade
  * instead of taking the Plasma theme's disabled colors.
+ *
+ *   Kante Light  the platform's button, except the primary one (1.27): a platform
+ *           button marks "highlighted" only faintly (Breeze: a blue frame), so the
+ *           primary action did not stand out. It is drawn as in Kante, filled in
+ *           KanteStyle.primaryColor (the platform highlight at 4.5:1 to its label),
+ *           cut at two corners and with a bold label; size and font stay the platform's.
  */
 PlasmaComponents3.Button {
     id: control
@@ -43,7 +49,19 @@ PlasmaComponents3.Button {
     property bool busy: false
     /** Sits on a hard 4 px shadow and presses into it (a big, single action). */
     property bool raised: false
+    /** Removes or resets (1.55): a Normal or Quiet button with the text in the negative
+     *  colour, for a removal that should not outweigh the actions beside it (Destructive
+     *  is the filled red one). Filled buttons keep their ink. Kante style only: System and
+     *  Kante Light keep the platform's button (its styles do not take a label colour). */
+    property bool destructive: false
 
+    // Return and Enter press a focused button like Space (1.49, WCAG 2.1.1): Qt Quick
+    // Controls take only Space, so keyboard users pressed Return and nothing happened.
+    Keys.onReturnPressed: function (event) { KanteStyle.pressByKey(control, event) }
+    Keys.onEnterPressed: function (event) { KanteStyle.pressByKey(control, event) }
+
+    /** Kante draws this button: always in Kante, only the primary one in Kante Light. */
+    readonly property bool drawn: KanteStyle.themed || (KanteStyle.active && emphasis === KantePlasmaButton.Emphasis.Primary)
     readonly property bool filled: emphasis === KantePlasmaButton.Emphasis.Primary || emphasis === KantePlasmaButton.Emphasis.Destructive
     readonly property bool lit: enabled && (hovered || visualFocus) && !down
     readonly property real cut: size === KantePlasmaButton.Size.Small ? KanteStyle.cutSmall
@@ -56,7 +74,7 @@ PlasmaComponents3.Button {
     readonly property color kanteFill: {
         switch (emphasis) {
         case KantePlasmaButton.Emphasis.Primary:
-            return busy || down ? KanteStyle.accentPressedColor : (hovered ? KanteStyle.accentHoverColor : KanteStyle.accentColor)
+            return busy || down ? KanteStyle.primaryPressedColor : (hovered ? KanteStyle.primaryHoverColor : KanteStyle.primaryColor)
         case KantePlasmaButton.Emphasis.Destructive:
             return down ? Qt.darker(KanteStyle.negativeTextColor, 1.15) : (hovered ? Qt.lighter(KanteStyle.negativeTextColor, 1.12) : KanteStyle.negativeTextColor)
         case KantePlasmaButton.Emphasis.Data:
@@ -67,11 +85,12 @@ PlasmaComponents3.Button {
     }
     readonly property color kanteInk: {
         switch (emphasis) {
-        case KantePlasmaButton.Emphasis.Primary: return KanteStyle.accentForegroundColor
+        case KantePlasmaButton.Emphasis.Primary: return KanteStyle.primaryTextColor
         case KantePlasmaButton.Emphasis.Destructive: return KanteStyle.onStateColor
         case KantePlasmaButton.Emphasis.Data: return KanteStyle.focusColor
-        case KantePlasmaButton.Emphasis.Quiet: return hovered ? KanteStyle.strongTextColor : KanteStyle.mutedTextColor
-        default: return KanteStyle.textColor
+        case KantePlasmaButton.Emphasis.Quiet:
+            return destructive ? KanteStyle.negativeTextColor : hovered ? KanteStyle.strongTextColor : KanteStyle.mutedTextColor
+        default: return destructive ? KanteStyle.negativeTextColor : KanteStyle.textColor
         }
     }
     readonly property color kanteFrame: emphasis === KantePlasmaButton.Emphasis.Data
@@ -79,90 +98,121 @@ PlasmaComponents3.Button {
         : (visualFocus ? KanteStyle.focusColor : KanteStyle.frameColor)
 
     transform: Translate {
-        x: control.down && KanteStyle.themed ? (control.raised ? 4 : 1) : 0
-        y: control.down && KanteStyle.themed ? (control.raised ? 4 : 1) : 0
+        x: control.down && control.drawn ? (control.raised ? 4 : 1) : 0
+        y: control.down && control.drawn ? (control.raised ? 4 : 1) : 0
     }
 
-    // Hard shadow (raised): a second cut shape 4 px down and right.
-    KantePolygon {
+    // Hard shadow (raised): a second cut shape 4 px down and right. Shadow, focus ring and
+    // icon are built only when shown: hidden in every button, they cost a tenth of its
+    // creation, about 8 ms on a page of 40 buttons (Kontra N6).
+    Loader {
         z: -2
         x: 4
         y: 4
         width: control.width
         height: control.height
-        visible: KanteStyle.themed && control.raised && !control.down
-        fillColor: KanteStyle.tint(KanteStyle.strongTextColor, 0.2)
-        cutTopRight: control.cut + control.grow
+        active: control.drawn && control.raised
+        visible: !control.down
+        sourceComponent: KantePolygon {
+            fillColor: KanteStyle.tint(KanteStyle.strongTextColor, 0.2)
+            cutTopRight: control.cut + control.grow
+        }
     }
 
-    KantePolygon {
+    // The shape, and Quiet's ground on hover: built only where drawn (1.81.1). In System both stood
+    // hidden in every button, a third of its creation.
+    Loader {
         z: -1
         anchors.fill: parent
-        visible: KanteStyle.themed && control.emphasis !== KantePlasmaButton.Emphasis.Quiet
-        opacity: control.enabled ? 1 : 0.45
-        fillColor: control.kanteFill
-        strokeColor: control.filled ? "transparent" : control.kanteFrame
-        strokeWidth: control.filled ? 0 : 1
-        cutTopRight: control.cut + control.grow
-        cutBottomLeft: control.filled ? control.cut + control.grow : 0
+        active: control.drawn && control.emphasis !== KantePlasmaButton.Emphasis.Quiet
+        sourceComponent: KantePolygon {
+            opacity: control.enabled ? 1 : 0.45
+            fillColor: control.kanteFill
+            strokeColor: control.filled ? "transparent" : control.kanteFrame
+            strokeWidth: control.filled ? 0 : 1
+            cutTopRight: control.cut + control.grow
+            cutBottomLeft: control.filled ? control.cut + control.grow : 0
+        }
     }
 
     // Quiet: no frame, only a ground on hover.
-    Rectangle {
+    Loader {
         z: -1
         anchors.fill: parent
-        visible: KanteStyle.themed && control.emphasis === KantePlasmaButton.Emphasis.Quiet
-        color: (control.hovered || control.down) ? KanteStyle.sunkenColor : "transparent"
+        active: KanteStyle.themed && control.emphasis === KantePlasmaButton.Emphasis.Quiet
+        sourceComponent: Rectangle {
+            color: control.hovered || control.down ? KanteStyle.sunkenColor : "transparent"
+        }
     }
 
     // Focus ring inside the shape.
-    KantePolygon {
+    Loader {
         z: -1
         anchors.fill: parent
-        visible: KanteStyle.themed && control.visualFocus
-        strokeColor: control.filled ? KanteStyle.accentForegroundColor : KanteStyle.focusColor
-        strokeWidth: 2
-        inset: 3
-        cutTopRight: Math.max(0, control.cut + control.grow - 3)
-        cutBottomLeft: control.filled ? Math.max(0, control.cut + control.grow - 3) : 0
+        active: control.drawn && control.visualFocus
+        sourceComponent: KantePolygon {
+            strokeColor: control.filled ? control.kanteInk : KanteStyle.focusColor
+            strokeWidth: 2
+            inset: 3
+            cutTopRight: Math.max(0, control.cut + control.grow - 3)
+            cutBottomLeft: control.filled ? Math.max(0, control.cut + control.grow - 3) : 0
+        }
     }
 
     RowLayout {
         id: kanteContent
-        visible: KanteStyle.themed
-        x: control.leftPadding + Math.max(0, (control.availableWidth - width) / 2)
-        y: control.topPadding
-        width: Math.min(implicitWidth, control.availableWidth)
+        visible: control.drawn
+        // At least 8 px each side: the desktop style's padding is 0, its native button draws its own margin.
+        readonly property real leftEdge: Math.max(control.leftPadding, KanteStyle.unit(8))
+        readonly property real rightEdge: Math.max(control.rightPadding, KanteStyle.unit(8))
+        readonly property real room: control.width - leftEdge - rightEdge
+        // A lone symbol stands in the middle of the whole button: on a narrow one the margin and the
+        // style's padding give way, and it is not squeezed.
+        readonly property bool loneIcon: control.display === T.AbstractButton.IconOnly || control.text.length === 0
+        x: loneIcon ? (control.width - width) / 2 : leftEdge + Math.max(0, (room - width) / 2)
+        y: (control.height - height) / 2    // the middle: the style's padding may be uneven
+        width: loneIcon ? implicitWidth : Math.max(0, Math.min(implicitWidth, room))
         height: control.availableHeight
         spacing: Math.max(control.spacing, Kirigami.Units.smallSpacing)
         opacity: control.enabled ? 1 : 0.5
 
-        KanteLoader {
-            visible: control.busy
+        // Built while busy only: every button carried it hidden.
+        Loader {
+            active: control.busy
+            visible: active
             Layout.alignment: Qt.AlignVCenter
-            color: control.kanteInk
-            size: KanteStyle.unit(5)
+            sourceComponent: KanteLoader {
+                color: control.kanteInk
+                size: KanteStyle.unit(5)
+            }
         }
 
-        Kirigami.Icon {
+        Loader {
             readonly property var iconSource: control.icon.name !== "" ? control.icon.name : control.icon.source
-            visible: !control.busy && control.display !== T.AbstractButton.TextOnly && String(iconSource).length > 0
+            active: control.drawn && !control.busy && control.display !== T.AbstractButton.TextOnly
+                && String(iconSource).length > 0
+            visible: active
             Layout.preferredWidth: Kirigami.Units.iconSizes.small
             Layout.preferredHeight: Kirigami.Units.iconSizes.small
             Layout.alignment: Qt.AlignVCenter
-            source: iconSource
-            color: control.kanteInk
-            isMask: true
+            sourceComponent: KanteIcon {
+                iconSource: parent.iconSource
+                color: control.kanteInk
+            }
         }
 
-        PlasmaComponents3.Label {
-            visible: control.display !== T.AbstractButton.IconOnly && control.text.length > 0
+        Loader {
+            active: control.drawn && control.display !== T.AbstractButton.IconOnly && control.text.length > 0
+            visible: active
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
-            text: control.text
-            font: control.font
-            color: control.kanteInk
-            elide: Text.ElideRight
+            sourceComponent: KanteLabel {
+                text: KanteStyle.caps(control.text, font)
+                Accessible.name: control.text
+                font: control.font
+                color: control.kanteInk
+                elide: Text.ElideRight
+            }
         }
     }
 
@@ -171,8 +221,8 @@ PlasmaComponents3.Button {
         target: control
         property: "implicitWidth"
         value: Math.max(control.implicitBackgroundWidth + control.leftInset + control.rightInset,
-                        kanteContent.implicitWidth + control.leftPadding + control.rightPadding)
-        when: KanteStyle.themed
+                        kanteContent.implicitWidth + kanteContent.leftEdge + kanteContent.rightEdge)
+        when: control.drawn
         restoreMode: Binding.RestoreBindingOrValue
     }
     // 32 / 40 / 48 px, like the web buttons.
@@ -184,25 +234,26 @@ PlasmaComponents3.Button {
         when: KanteStyle.themed
         restoreMode: Binding.RestoreBindingOrValue
     }
+    KantePlatformText { owner: control }
     Binding {
         target: control.background
         property: "opacity"
         value: 0
-        when: KanteStyle.themed && control.background !== null
+        when: control.drawn && control.background !== null
         restoreMode: Binding.RestoreBindingOrValue
     }
     Binding {
         target: control.contentItem
         property: "opacity"
         value: 0
-        when: KanteStyle.themed && control.contentItem !== null
+        when: control.drawn && control.contentItem !== null
         restoreMode: Binding.RestoreBindingOrValue
     }
     Binding {
         target: control
         property: "font"
         value: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * (control.size === KantePlasmaButton.Size.Small ? 0.9 : 1))
-        when: KanteStyle.themed
+        when: control.drawn
         restoreMode: Binding.RestoreBindingOrValue
     }
 }
