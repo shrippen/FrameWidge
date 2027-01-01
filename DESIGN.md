@@ -221,7 +221,7 @@ The install script offers three channels:
 
 The channel selection is interactive — the user picks `1/2/3` at install time. The script resolves the correct tag or branch via the GitHub API and downloads the matching tarball.
 
-**Current state**: Only a beta release (`v0.1.0-beta`) exists. Once the first stable release is published, the default channel (1) will resolve to it. Until then, users should choose Beta (2) or Main (3).
+**Current state**: Every release so far is stable (1.0 to 1.4.1); there is no pre-release, so Beta installs the latest stable one.
 
 ### AUR / copr
 
@@ -236,7 +236,7 @@ These features from the web UI are intentionally excluded:
 | Feature | Reason |
 |---------|--------|
 | RyzenAdj install/uninstall | Windows-only |
-| Version mismatch gate | Only relevant for hosted web UI vs embedded |
+| Version mismatch gate | Compared a hosted web UI with the service. The widget has its own check: a service below `Api.REQUIRED_API` gets "Service Out of Date" instead of the pages |
 | DaisyUI themes | Plasma has its own theming |
 | Browser shortcuts | Not applicable |
 | Update apply (`POST /update/apply`) | Service self-update is better handled by the package manager |
