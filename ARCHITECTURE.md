@@ -25,8 +25,8 @@ running as root does the work on the hardware; the widget only talks to that ser
 | `service/src/profiles.rs`, `system.rs` | The system's power profile through its own daemon; host facts and the service log. |
 | `service/src/main.rs`, `service/data/` | Start and wiring of the service; its systemd unit, D-Bus policy and polkit action. |
 | `package/contents/ui/js/Api.js` | The widget's only way to the service. |
-| `package/contents/ui/js/` (other files) | Pure logic without QML: the shown temperature and fan speed, when to warn about heat, colour bands, curve coordinates, shaping the history for the charts, readable sensor names, what the popup remembers. |
-| `package/contents/ui/*.qml` | The widget: the panel item, the popup with its pages (fan, sensors, battery, power), the settings pages, the curve editor; `HistoryChart.qml` draws a history in either style, `SensorRow.qml` and `HistoryWindow.qml` are the sensor list and time window of the sensors page; `ServiceConfig.qml` holds the service's settings for the pages and why a change failed, `UpdateCheck.qml` asks the website for a new version once a day (the only network access), `TempWarning.qml` sends the heat notification, `ActivityPresets.qml` loads the fan curve preset of the Plasma activity one changes to. |
+| `package/contents/ui/js/` (other files) | Pure logic without QML: the shown temperature and fan speed, when to warn about heat, colour bands, curve coordinates, shaping the history for the charts, readable sensor names, what the popup remembers, the rules of the fan curve presets. |
+| `package/contents/ui/*.qml` | The widget: the panel item, the popup with its pages (fan, sensors, battery, power), the settings pages, the curve editor; on the fan page `FanPresets.qml` (with `SavePresetDialog.qml`), `CurveSettings.qml` and `AdvancedSection.qml`; `HistoryChart.qml` draws a history in either style, `SensorRow.qml` and `HistoryWindow.qml` are the sensor list and time window of the sensors page; `ServiceConfig.qml` holds the service's settings for the pages and why a change failed, `UpdateCheck.qml` asks the website for a new version once a day (the only network access), `TempWarning.qml` sends the heat notification, `ActivityPresets.qml` loads the fan curve preset of the Plasma activity one changes to. |
 | `package/contents/ui/Kante/`, `KantePlasma/` | Synced copies of the design system. Never edited here. |
 | `package/contents/config/`, `package/metadata.json` | The widget's own settings and its description for Plasma. |
 | `tests/`, `service/tests/` | QML unit tests against a stand-in service, smoke tests; tests of the service. |
@@ -113,9 +113,10 @@ running as root does the work on the hardware; the widget only talks to that ser
   finding 2, fixed for the System style).
 - The default colour bands stand in `ColorGrading.js` and in `main.xml`, and `BandEditor.qml`
   resolves theme colours itself (`AUDIT.md`, finding 6).
-- The fan page has four tasks and holds logic that belongs in `js/`
-  (`AUDIT.md`, finding 7).
+- The fan page copies a curve into its fields in two places (a loaded preset, the
+  service's settings), with different stand-ins for missing fields (`AUDIT.md`, finding 7).
 - The curve editor holds logic without QML: it places captions and keeps points in order
   (not in `AUDIT.md`).
-- Numbers of the old defaults remain in the widget as stand-ins for fields missing in
-  presets of version 1.2, moved to the service once (`FanPage.qml`, `migrateLocalPresets`).
+- `js/Presets.js` keeps a copy of the service's curve defaults: to tell which preset runs
+  and to move presets of version 1.2 into the service. A test holds it equal to
+  `tests/fixtures/default_config.json`.

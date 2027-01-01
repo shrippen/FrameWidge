@@ -14,6 +14,7 @@ The widget tells you what you would otherwise miss: a hot CPU, a new version, a 
 - Heat guard for a manual fan duty: from 90 °C the laptop controls its fans itself, below 80 °C your duty applies again; the popup says so. Until now the fans stayed at 0 % even at 99 °C if you had set that. Below 20 % the Fan tab warns. 100 % stays as it is. Needs the new service.
 - A notification when the CPU stays above a temperature you set for longer than you set (settings, "Heat warning", off by default). It comes once until the CPU has cooled down again.
 - The popup tells you when a newer FrameWidge is out, with a link to what is new. It asks at most once a day and sends nothing about you; switch it off in the settings. The KDE Store package leaves it to Discover.
+- The Fan tab is reordered: curve presets at the top in every mode, choosing one loads it, and the running one is marked "active". A deleted preset can be restored for 8 seconds; rarely used settings are under "Advanced".
 
 #### Improved
 - `install.sh` checks the programs it downloads: the service against the release's `SHA256SUMS`, `framework_tool` (if you have none; now the fixed version 0.6.6) against Framework's file. A wrong checksum stops it before anything is installed.
@@ -50,6 +51,7 @@ Das Widget meldet, was dir sonst entgeht: eine heiße CPU, eine neue Version, ei
 - Hitzeschutz bei fester Lüfterleistung: Ab 90 °C regelt der Laptop seine Lüfter selbst, unter 80 °C gilt wieder deine Leistung; das Popup sagt es. Bisher blieben die Lüfter auch bei 99 °C auf 0 %, wenn das so eingestellt war. Unter 20 % warnt die Seite Lüfter. 100 % bleiben, wie sie sind. Braucht den neuen Dienst.
 - Eine Benachrichtigung, wenn die CPU länger als eingestellt heißer als eingestellt ist (Einstellungen, „Hitzewarnung“, voreingestellt aus). Sie kommt einmal, bis die CPU wieder abgekühlt ist.
 - Das Popup sagt, wenn es ein neueres FrameWidge gibt, mit Link zu den Neuerungen. Es fragt höchstens einmal am Tag und sendet nichts über dich; abschaltbar in den Einstellungen. Beim Paket aus dem KDE Store meldet das Discover.
+- Die Seite Lüfter ist neu geordnet: Kurven-Presets stehen in jedem Modus ganz oben, Auswählen lädt sofort, und das laufende ist als „aktiv“ markiert. Ein gelöschtes Preset lässt sich 8 Sekunden lang zurückholen; selten Gebrauchtes steht unter „Erweitert“.
 
 #### Verbessert
 - `install.sh` prüft die Programme, die es lädt: den Dienst gegen die `SHA256SUMS` des Releases, `framework_tool` (falls noch keins da ist; jetzt fest Version 0.6.6) gegen die Datei von Framework. Eine falsche Prüfsumme bricht ab, bevor etwas installiert wird.
