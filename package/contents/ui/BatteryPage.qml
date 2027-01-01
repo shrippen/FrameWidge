@@ -116,7 +116,8 @@ ColumnLayout {
         if (minutes < 60) {
             return i18n("about %1 min", minutes);
         }
-        return i18n("about %1 h %2 min", Math.floor(minutes / 60), minutes % 60);
+        var hours = Math.floor(minutes / 60);
+        return minutes % 60 === 0 ? i18n("about %1 h", hours) : i18n("about %1 h %2 min", hours, minutes % 60);
     }
 
     // --- Info bar ---

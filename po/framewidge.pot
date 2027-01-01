@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 15:37+0100\n"
+"POT-Creation-Date: 2027-01-01 15:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -72,6 +72,9 @@ msgid "Not charging"
 msgstr ""
 
 msgid "about %1 min"
+msgstr ""
+
+msgid "about %1 h"
 msgstr ""
 
 msgid "about %1 h %2 min"

@@ -17,20 +17,19 @@ QtObject {
     signal fullChargeRequested(bool on)
 
     readonly property var entries: ContextMenu.entries(config, battery)
-    // The entries the actions stand for. A poll that changes nothing keeps
-    // them, or an open menu would lose its entries.
-    property string shownJson: "[]"
-
     onEntriesChanged: refresh()
     Component.onCompleted: refresh()
 
+    // Opening the menu asks the service, and the answer comes while it is
+    // open: the same kinds of entries keep their actions, or it would empty.
     function refresh() {
-        var json = JSON.stringify(entries);
-        if (json === shownJson) { return; }
-        shownJson = json;
-
-        // Destroyed only once Plasma has let go of them.
         var old = actions;
+        var same = old.length === entries.length && old.every(function(action, i) { return action.entry.kind === entries[i].kind; });
+        if (same) {
+            old.forEach(function(action, i) { action.entry = entries[i]; });
+            return;
+        }
+
         actions = entries.map(function(entry) { return maker.createObject(contextMenu, { entry: entry }); });
         old.forEach(function(action) { action.destroy(); });
     }
@@ -71,7 +70,7 @@ QtObject {
             checked: !!entry.checked
             onTriggered: function() {
                 // A click flips the mark by itself; the service's answer sets it.
-                action.checked = !!entry.checked;
+                action.checked = Qt.binding(function() { return !!action.entry.checked; });
                 contextMenu.run(entry);
             }
         }
