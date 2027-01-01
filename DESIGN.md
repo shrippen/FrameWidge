@@ -27,7 +27,7 @@ The plasmoid is a pure QML frontend. Everything privileged runs in `framewidged`
 - **Reads come from sysfs**, not from `framework_tool`: temperatures and fan speeds from the EC hwmon driver (`cros_ec`, Linux 6.11+), battery and charger from `power_supply`. No process per poll, no EC traffic, no root needed for reading. The sensors carry the names of the current `framework_tool` (0.6.6): temperatures as the EC names them (`cpu@4c`; `framework_tool` 0.6.6 and the kernel's hwmon labels ask the EC with the same command, verified on a Framework 13 AMD), fans by model from the SMBIOS product name (`APU Fan`; `Left Fan`/`Right Fan` on a 16). `sensors::canonical` maps the names `framework_tool` 0.6.5 and older printed (`APU`, `F75303_CPU`, ...), so saved curves keep working. Without the hwmon driver (older kernels) `framework_tool --thermal` reads, under the same names.
 - **Writes go through `framework_tool`**: fan duty, auto fan, charge limit and rate. It also reads the charge limit and the firmware versions, which sysfs lacks.
 - **Power profiles belong to power-profiles-daemon** (or tuned-ppd): it owns governor, EPP and platform profile, and Plasma's battery applet switches it. The service only reads and sets the profile, so two programs never fight over cpufreq. Until this change the service wrote cpufreq itself and needed a reconciler that waited a minute before overwriting a foreign value.
-- **One control loop** instead of a thread per task: each tick reads once if a due step needs it (the history, a curve, per-fan manual duties until two readings agreed on the fan count; without the EC hwmon driver a reading is a `framework_tool` call), then steps the fans (at the curve's poll interval), the charge settings (every second, written only on change or every ten minutes) and the history (telemetry poll interval).
+- **One control loop** instead of a thread per task: each tick reads once if a due step needs it (the history, a curve, per-fan manual duties until two readings agreed on the fan count, any manual duty every 5 s; without the EC hwmon driver a reading is a `framework_tool` call), then steps the fans (at the curve's poll interval), the charge settings (every second, written only on change or every ten minutes) and the history (telemetry poll interval).
 
 **Until 1.2** the widget used the REST API of [framework-control](https://github.com/ozturkkl/framework-control) by Kemal Ozturk. framework-control 0.5.5 (October 2026) moved the fan settings into profiles and the widget's fan writes were silently dropped. Upstream takes no PRs, its API changes with its web UI, and the part FrameWidge needs is small and stable: the `framework_tool` calls and output parsers, the cpufreq sysfs files and the curve state machine (all untouched upstream since July 2026). So the service carries that part itself, ported from framework-control (MIT, credited in LICENSE and the source files), and keeps the API schema the widget already spoke.
 
@@ -50,6 +50,8 @@ The service owns `io.github.shrippen.FrameWidge` on the system bus; the widget c
 ### Fan safety
 
 `ExecStopPost=framewidged --restore-fan` hands the fans back to the EC's own curve whenever the service stops or crashes, so a fan never stays at a fixed duty without its control loop. The same call writes the configured charge limit again.
+
+A manual duty does not follow the temperature. So the service looks at the hottest sensor every 5 s in manual mode; from 90 °C the EC gets the fans, below 80 °C the set duty applies again (`heat.rs`). The settings keep the duty. If every fan is set to 100 % it stays: the EC could only slow them down. Without a temperature the duty stays as it is. The popup says when the guard is on, and warns below 20 %.
 
 ### Charge full once
 
@@ -244,7 +246,7 @@ Bus name `io.github.shrippen.FrameWidge`, object `/io/github/shrippen/FrameWidge
 | Method | Returns | Used by |
 |--------|---------|---------|
 | `Health()` | `cli_present`, `service_version`, `api` | Health polling (all states); below the widget's `Api.REQUIRED_API` the popup asks for a service update |
-| `Thermal()` | `temps` (name → °C), `fans` (name, rpm) | Live temps/RPMs, sensor discovery |
+| `Thermal()` | `temps` (name → °C), `fans` (name, rpm), `heat_guard` (too hot for the manual duty, the EC has the fans; since 1.5) | Live temps/RPMs, sensor discovery |
 | `ThermalHistory()` | samples `ts_ms`, `temps`, `rpms` | widgets up to 1.3 |
 | `ThermalHistorySince(x since_ms)` | the samples newer than `since_ms` | SensorsPage graph: first the window, then only new samples |
 | `Power()` | `battery` (sysfs plus EC charge limit and `full_charge`), `profile` (`active`, `available`) or null | PowerPage, BatteryPage, tray |

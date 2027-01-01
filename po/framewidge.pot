@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 14:38+0100\n"
+"POT-Creation-Date: 2027-01-01 14:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -352,6 +352,16 @@ msgid "Duty:"
 msgstr ""
 
 msgid "%1% ≈ %2 RPM"
+msgstr ""
+
+msgid "Too hot: the laptop controls the fans until it has cooled down."
+msgstr ""
+
+msgid ""
+"So slow the laptop can get hot. From 90 °C on it controls the fans itself."
+msgstr ""
+
+msgid "So slow the laptop can get hot."
 msgstr ""
 
 msgid "Measure speeds again…"

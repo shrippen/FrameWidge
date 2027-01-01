@@ -10,6 +10,7 @@ import "KantePlasma"
 import "js/Api.js" as Api
 import "js/ColorGrading.js" as ColorGrading
 import "js/CurveMath.js" as CurveMath
+import "js/HeatHint.js" as HeatHint
 import "js/PerFan.js" as PerFan
 import "js/Readings.js" as Readings
 
@@ -412,6 +413,24 @@ ColumnLayout {
             readonly property int rpm: PerFan.rpmAt(calibration, activeFan, manualDutyPct)
             text: rpm >= 0 ? i18n("%1% ≈ %2 RPM", manualDutyPct, rpm) : manualDutyPct + "%"
             Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
+        }
+    }
+
+    PlasmaComponents.Label {
+        objectName: "heatHint"
+        Layout.fillWidth: true
+        Layout.leftMargin: Kirigami.Units.largeSpacing
+        Layout.rightMargin: Kirigami.Units.largeSpacing
+        visible: text !== ""
+        wrapMode: Text.WordWrap
+        color: Kirigami.Theme.neutralTextColor
+        text: {
+            switch (HeatHint.kind(fanMode, manualDutyPct, root.thermalData)) {
+            case HeatHint.GUARDING: return i18n("Too hot: the laptop controls the fans until it has cooled down.");
+            case HeatHint.SLOW: return i18n("So slow the laptop can get hot. From 90 °C on it controls the fans itself.");
+            case HeatHint.SLOW_UNGUARDED: return i18n("So slow the laptop can get hot.");
+            default: return "";
+            }
         }
     }
 

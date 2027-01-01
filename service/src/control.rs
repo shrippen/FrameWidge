@@ -1,7 +1,7 @@
 //! The one control loop: steps the fans, the charge settings and the
 //! history, each at its own interval, and applies a preset when the power
 //! source changes. A tick reads the sensors once if a due step needs them
-//! (the history, a curve, per-fan manual duties), before any step acts.
+//! (the history, a curve, a manual duty now and then), before any step acts.
 //!
 //! One loop instead of a thread per task: the steps share one reading,
 //! and the order (read, then act) stays fixed.
@@ -12,6 +12,7 @@ use crate::config::{FanConfig, PowerSource};
 use crate::fan::Fans;
 use crate::sensors::Thermal;
 use crate::App;
+use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -63,6 +64,7 @@ pub fn run(app: &App) {
             } else {
                 user_mode(app, &mut fans, &mut run_now, &cfg.fan, &thermal)
             };
+            app.heat_guard.store(fans.guarding(), Ordering::Relaxed);
             fan_due = now + next;
         }
 

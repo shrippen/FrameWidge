@@ -5,6 +5,7 @@
 //! `service/src/tasks/fan_curve.rs` (MIT).
 
 use crate::config::{Curve, FanConfig, FanMode, Override, PCT_MAX};
+use crate::heat::Guard;
 use crate::sensors::{self, Thermal};
 use crate::tool::{Fan, Tool};
 use std::collections::{BTreeMap, HashMap};
@@ -41,15 +42,20 @@ pub struct Fans {
     fan_count: Option<usize>,
     /// Fans in the last reading that showed any, not yet confirmed.
     fans_seen: Option<usize>,
+    guard: Guard,
 }
 
 impl Fans {
     /// Whether the next step uses a reading: a curve its temperatures,
-    /// per-fan manual duties the fan count until two readings agreed on it.
+    /// per-fan manual duties the fan count until two readings agreed on it,
+    /// every manual duty a look at the temperature now and then.
     pub fn needs_reading(&self, fan: &FanConfig) -> bool {
         match fan.mode {
             FanMode::Curve => true,
-            FanMode::Manual => !fan.overrides.is_empty() && self.fan_count.is_none(),
+            FanMode::Manual => {
+                (!fan.overrides.is_empty() && self.fan_count.is_none())
+                    || self.guard.due(fan, self.fan_count)
+            }
             FanMode::Disabled => false,
         }
     }
@@ -62,6 +68,10 @@ impl Fans {
         }
         self.blind_steps = 0;
         self.note_fans(thermal.fans.len());
+
+        if self.too_hot(tool, fan, thermal) {
+            return IDLE_POLL;
+        }
 
         // A new mode or topology starts the curve from the current reading.
         let topology = Topology::of(fan);
@@ -101,6 +111,7 @@ impl Fans {
             return self.step(tool, fan, &Thermal::default());
         }
 
+        self.guard = Guard::default();
         self.blind_steps = self.blind_steps.saturating_add(1);
         if self.blind_steps == 1 {
             eprintln!("<4>fan: no temperature: {error}");
@@ -113,6 +124,22 @@ impl Fans {
             self.release(tool);
         }
         IDLE_POLL
+    }
+
+    /// Leaves the fans to the EC while it is too hot for the manual duty.
+    fn too_hot(&mut self, tool: &Tool, fan: &FanConfig, thermal: &Thermal) -> bool {
+        let before = self.guard.hot();
+        let hot = self.guard.check(fan, self.fan_count, thermal);
+        // `release` forgets the duty, so it is set again once cool.
+        if hot && (!before || self.auto_pending) {
+            self.release(tool);
+        }
+        hot
+    }
+
+    /// Too hot for the manual duty: the EC has the fans.
+    pub fn guarding(&self) -> bool {
+        self.guard.hot()
     }
 
     /// Hands the fans to the EC and forgets what was set, so that the next
@@ -145,24 +172,16 @@ impl Fans {
     }
 
     fn manual(&mut self, tool: &Tool, fan: &FanConfig, fan_count: usize) {
-        let global = fan.manual.as_ref().map(|m| m.duty_pct.min(PCT_MAX));
-
         if fan.overrides.is_empty() {
             // Without a duty the fans are the EC's, see `has_gaps`.
-            if let Some(duty) = global {
+            if let Some(duty) = fan.manual_duty(0) {
                 self.apply(tool, Fan::All, duty);
             }
             return;
         }
 
         for i in 0..fan_count as u32 {
-            let own = fan
-                .overrides
-                .iter()
-                .find(|o| o.index == i)
-                .and_then(|o| o.manual.as_ref());
-            let duty = own.map(|m| m.duty_pct.min(PCT_MAX)).or(global);
-            if let Some(duty) = duty {
+            if let Some(duty) = fan.manual_duty(i) {
                 self.apply(tool, Fan::Index(i), duty);
             }
         }

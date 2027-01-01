@@ -52,7 +52,7 @@ def fan_rpm(t):
 
 def thermal():
     t = time.time()
-    return {"temps": temps(t), "fans": [{"name": FAN_NAME, "rpm": fan_rpm(t)}]}
+    return {"temps": temps(t), "fans": [{"name": FAN_NAME, "rpm": fan_rpm(t)}], "heat_guard": False}
 
 
 def history():

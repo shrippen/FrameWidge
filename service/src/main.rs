@@ -16,6 +16,7 @@ mod config;
 mod control;
 mod dbus;
 mod fan;
+mod heat;
 mod parse;
 mod profiles;
 mod sensors;
@@ -29,6 +30,7 @@ use sensors::Thermal;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -52,6 +54,8 @@ pub struct App {
     pub tool: tool::Tool,
     pub full_charge: battery::FullCharge,
     pub calibration: calibration::Board,
+    /// Too hot for the manual duty; the control loop says so (heat.rs).
+    pub heat_guard: AtomicBool,
     sysfs: sysfs::Sysfs,
     history: Mutex<telemetry::History>,
     config: RwLock<Config>,
@@ -161,6 +165,7 @@ fn main() -> ExitCode {
         tool,
         full_charge: battery::FullCharge::default(),
         calibration: calibration::Board::default(),
+        heat_guard: AtomicBool::new(false),
         sysfs: sysfs::Sysfs::new(&args.sysfs),
         history: Mutex::new(telemetry::History::default()),
         config: RwLock::new(store.load(&args.legacy_config)),
