@@ -18,6 +18,18 @@ function cpuTemp(thermal) {
     return Object.keys(temps).reduce(function(max, name) { return Math.max(max, temps[name]); }, UNKNOWN);
 }
 
+// The sensors a fan curve runs on, as the service picks them (sensors.rs,
+// hottest): the chosen ones with a reading, else the hottest of all.
+// e.g. ({cpu: 55, ssd: 61}, ["gone"]) -> ["ssd"]
+function curveSensors(temps, chosen) {
+    var names = Object.keys(temps);
+    var wanted = chosen.map(function(name) { return name.toLowerCase(); });
+    var picked = names.filter(function(name) { return wanted.indexOf(name.toLowerCase()) >= 0; });
+    if (picked.length > 0 || names.length === 0) return picked;
+
+    return [names.reduce(function(hot, name) { return temps[name] > temps[hot] ? name : hot; })];
+}
+
 // With several fans (Framework 16, Desktop) the fastest: the one that is heard. 0 is a
 // reading (standing still), not a missing one.
 function fanRpm(thermal) {

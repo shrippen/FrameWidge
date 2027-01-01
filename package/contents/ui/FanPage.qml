@@ -5,14 +5,13 @@ import org.kde.plasma.components as PlasmaComponents
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.kirigami as Kirigami
 
-import org.kde.activities as Activities
-
 import "Kante"
 import "KantePlasma"
 import "js/Api.js" as Api
 import "js/ColorGrading.js" as ColorGrading
 import "js/CurveMath.js" as CurveMath
 import "js/PerFan.js" as PerFan
+import "js/Readings.js" as Readings
 
 ColumnLayout {
     id: fanPage
@@ -50,24 +49,15 @@ ColumnLayout {
     // marker's color the same way SensorsPage tunes its chart lines.
     readonly property bool darkTheme: ColorGrading.isDark(Kirigami.Theme.backgroundColor)
 
-    // One live marker per sensor actually feeding this curve, colored to
-    // match that sensor's line in the Sensors tab. Falls back to a single
-    // generic "CPU" marker when no sensor is selected yet.
+    // One live marker per sensor feeding this curve, colored to match that
+    // sensor's line in the Sensors tab.
     readonly property var curveLiveMarkers: {
-        if (selectedSensors.length === 0) {
-            return liveTemp >= 0 ? [{ label: "", temp: liveTemp, color: "" }] : [];
-        }
-        if (!root.thermalData || !root.thermalData.temps) return [];
-        var temps = root.thermalData.temps;
-        var markers = [];
-        for (var i = 0; i < selectedSensors.length; i++) {
-            var name = selectedSensors[i];
-            var v = temps[name];
-            if (v === undefined) continue;
-            var color = ColorGrading.sensorColor(name, availableSensors, darkTheme, KanteStyle.active ? KanteStyle.dataColor : null);
-            markers.push({ label: name, temp: v, color: color });
-        }
-        return markers;
+        var temps = root.thermalData && root.thermalData.temps ? root.thermalData.temps : {};
+        var kanteColor = KanteStyle.active ? KanteStyle.dataColor : null;
+        return Readings.curveSensors(temps, selectedSensors).map(function(name) {
+            var color = ColorGrading.sensorColor(name, availableSensors, darkTheme, kanteColor);
+            return { label: name, temp: temps[name], color: color };
+        });
     }
 
     // Sensors / fan topology come from the shared thermal poll, not a private fetch
@@ -89,7 +79,7 @@ ColumnLayout {
     // Stored by the service in fan.presets ({ name, curve, activity_id,
     // power_source }): it applies a preset tagged with a power source by
     // itself when the laptop is plugged in or unplugged. Activities are a
-    // session matter, so the widget switches those (below).
+    // session matter, so the widget switches those (ActivityPresets.qml).
     property var presets: []
     property int selectedPresetIndex: -1
     readonly property var powerSources: ["", "ac", "battery"]
@@ -187,48 +177,13 @@ ColumnLayout {
         return "";
     }
 
-    // --- Activity-based auto-activation ---
-    // Verified empirically against a live session (ActivityModel's "id"/
-    // "name"/"current" roles match org.kde.ActivityManager's D-Bus
-    // CurrentActivity/ActivityName exactly) rather than assumed from docs,
-    // since a wrong guess here would silently never fire.
-    property var availableActivities: [] // [{id, name}]
-    property string currentActivityId: ""
+    // Known to ActivityPresets.qml, which switches also while this page does not exist.
+    readonly property var availableActivities: root.activityPresets.activities // [{id, name}]
+    readonly property string currentActivityId: root.activityPresets.currentActivityId
 
-    onCurrentActivityIdChanged: {
-        if (!currentActivityId) return;
-        for (var i = 0; i < presets.length; i++) {
-            if (presets[i].activity_id && presets[i].activity_id === currentActivityId) {
-                selectedPresetIndex = i;
-                applyPreset(i);
-                break;
-            }
-        }
-    }
-
-    Activities.ActivityModel { id: activityModel }
-
-    Instantiator {
-        id: activityInstantiator
-        model: activityModel
-        delegate: QtObject {
-            readonly property string activityId: model.id
-            readonly property string activityName: model.name
-            readonly property bool isCurrent: model.current
-            onIsCurrentChanged: if (isCurrent) fanPage.currentActivityId = activityId
-            Component.onCompleted: if (isCurrent) fanPage.currentActivityId = activityId
-        }
-        onObjectAdded: fanPage.rebuildAvailableActivities()
-        onObjectRemoved: fanPage.rebuildAvailableActivities()
-    }
-
-    function rebuildAvailableActivities() {
-        var list = [];
-        for (var i = 0; i < activityInstantiator.count; i++) {
-            var obj = activityInstantiator.objectAt(i);
-            if (obj) list.push({ id: obj.activityId, name: obj.activityName || i18n("(unnamed activity)") });
-        }
-        availableActivities = list;
+    Connections {
+        target: root.activityPresets
+        function onSwitched(index) { selectedPresetIndex = index; }
     }
 
     Component.onCompleted: {

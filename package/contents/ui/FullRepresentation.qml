@@ -91,9 +91,9 @@ ColumnLayout {
                 level: KanteStyle.active ? 3 : 4
                 pageTitle: true
                 text: "FrameWidge"
+                // The Kante title is wider than the heading's own font, which sizes it.
+                Layout.fillWidth: true
             }
-
-            Item { Layout.fillWidth: true }
 
             // Live at-a-glance status: colored dot + current CPU temperature
             RowLayout {

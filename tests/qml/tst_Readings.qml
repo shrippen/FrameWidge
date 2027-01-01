@@ -40,4 +40,14 @@ TestCase {
         compare(Readings.fanRpm(null), -1);
         compare(Readings.cpuTemp(null), -1);
     }
+
+    // The sensors a curve runs on, as service/src/sensors.rs (hottest) picks them.
+    function test_curveSensors() {
+        var temps = { "cpu@4c": 55, ssd: 61, "local_f75303@4d": 40 };
+        compare(Readings.curveSensors(temps, ["cpu@4c", "ssd"]), ["cpu@4c", "ssd"]);
+        compare(Readings.curveSensors(temps, ["CPU@4C", "gone"]), ["cpu@4c"]);
+        compare(Readings.curveSensors(temps, []), ["ssd"]);
+        compare(Readings.curveSensors(temps, ["gone"]), ["ssd"]);
+        compare(Readings.curveSensors({}, []), []);
+    }
 }

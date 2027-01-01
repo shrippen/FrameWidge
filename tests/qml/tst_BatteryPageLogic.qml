@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 
 import "../../package/contents/ui" as UI
+import "../../package/contents/ui/Kante"
 
 Item {
     id: root
@@ -15,6 +16,13 @@ Item {
         if (callback) callback(true);
     }
 
+    function i18n(text) {
+        for (var i = 1; i < arguments.length; i++) {
+            text = text.replace("%" + i, arguments[i]);
+        }
+        return text;
+    }
+
     Component { id: batteryPageComponent; UI.BatteryPage {} }
 
     TestCase {
@@ -25,6 +33,59 @@ Item {
             root.savedPatches = [];
             root.configData = null;
             batteryPage = createTemporaryObject(batteryPageComponent, root);
+        }
+
+        // Every text on the page.
+        function texts(item, found) {
+            if (typeof item.text === "string") found.push(item.text);
+            for (var i = 0; i < item.children.length; i++) texts(item.children[i], found);
+            return found;
+        }
+
+        function shows(battery, text) {
+            root.powerData = { battery: battery };
+            var all = texts(batteryPage, []);
+            verify(all.indexOf(text) >= 0, "'" + text + "' not among " + JSON.stringify(all));
+        }
+
+        function test_idleOnAc_saysWhy() {
+            var idle = { ac_present: true, charging: false, discharging: false, percentage: 80,
+                         charge_limit_max_pct: 80, present_rate_ma: 0, present_voltage_mv: 15000 };
+            shows(idle, "Not charging, limit reached");
+            shows(Object.assign({}, idle, { percentage: 100, charge_limit_max_pct: 100 }), "Full");
+            shows(Object.assign({}, idle, { percentage: 50 }), "Not charging");
+        }
+
+        function test_dischargingOnAc_isNegative() {
+            shows({ ac_present: true, charging: false, discharging: true, percentage: 50,
+                    present_rate_ma: 1000, present_voltage_mv: 15000 }, "-15.00 W");
+        }
+
+        // The service sends null for what it cannot read.
+        function test_nullFields_showDashes() {
+            root.powerData = { battery: { ac_present: null, charging: null, discharging: null, percentage: null,
+                                          present_rate_ma: null, present_voltage_mv: null, cycle_count: null,
+                                          charge_limit_max_pct: null } };
+            var all = texts(batteryPage, []);
+            ["null%", "-0.00 W", "On battery"].forEach(function(wrong) {
+                verify(all.indexOf(wrong) < 0, wrong);
+            });
+            compare(all.filter(function(t) { return t === "—"; }).length, 6);
+        }
+
+        // Kante's own font is wider than the one that sizes the heading.
+        function test_kanteHeadingsAreWhole() {
+            KanteStyle.kind = 1;
+            waitForRendering(batteryPage);
+            var cut = cutTexts(batteryPage, []);
+            KanteStyle.kind = 0;
+            compare(cut, []);
+        }
+
+        function cutTexts(item, found) {
+            if (item.visible && item.truncated === true) { found.push(item.text); }
+            for (var i = 0; i < item.children.length; i++) { cutTexts(item.children[i], found); }
+            return found;
         }
 
         function test_seedingFromConfigDoesNotTriggerSave() {

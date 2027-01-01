@@ -6,6 +6,7 @@ import org.kde.kirigami as Kirigami
 
 import "Kante"
 import "js/Api.js" as Api
+import "js/Battery.js" as Battery
 import "js/Readings.js" as Readings
 
 PlasmoidItem {
@@ -55,14 +56,16 @@ PlasmoidItem {
     // Not cpuTemp: its binding may still hold the reading before.
     onThermalDataChanged: tempWarning.reading(Readings.cpuTemp(thermalData))
 
+    readonly property ActivityPresets activityPresets: ActivityPresets {
+        config: root.configData
+        onSwitched: function(index, patch) { root.saveConfig(patch); }
+    }
+
     // Computed
     property real cpuTemp: Readings.cpuTemp(thermalData)
     property int fanRpm: Readings.fanRpm(thermalData)
 
-    property int batterySoc: {
-        if (!powerData || !powerData.battery) return -1;
-        return powerData.battery.percentage !== undefined ? powerData.battery.percentage : -1;
-    }
+    property int batterySoc: Battery.soc(powerData)
 
     Plasmoid.icon: Qt.resolvedUrl("icons/framewidge.svg")
     Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.TranslucentBackground
@@ -84,12 +87,9 @@ PlasmoidItem {
     compactRepresentation: CompactRepresentation {}
     fullRepresentation: FullRepresentation {}
 
-    // By default polling only runs while the popup is open. Background
-    // polling (to keep the tray overlay live with the popup closed) is
-    // opt-in: the debug setting on the System Info KCM page, or the
-    // temperature warning, which has nothing to watch without it. The idle
-    // multiplier still applies there, since sub-2s precision isn't needed
-    // for a widget just sitting in the tray.
+    // Polling goes on with the popup closed (setting, on by default) to keep
+    // the tray value current; the temperature warning needs it too. The idle
+    // multiplier applies there: sub-2s precision isn't needed in the tray.
     readonly property int idlePollMultiplier: 5
     readonly property bool pollingActive: root.expanded || plasmoid.configuration.debugBackgroundPolling || tempWarning.active
     // The warning needs readings close enough together (TempAlert.MAX_GAP_MS).
