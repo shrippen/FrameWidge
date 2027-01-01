@@ -8,6 +8,9 @@ import "../../package/contents/ui/Kante"
 // in System. `root` and `plasmoid` stand in for what main.qml provides.
 Item {
     id: root
+    // The popup's size: a click outside the window is lost.
+    width: 432
+    height: 700
 
     property var configData: null
     property var thermalData: null
