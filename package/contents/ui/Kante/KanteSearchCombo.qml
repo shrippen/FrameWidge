@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
 import QtQuick.Controls as QQC2
-import org.kde.kirigami as Kirigami
 import "."
 
 /**
@@ -10,7 +9,7 @@ import "."
  * `model` is a JS list of strings or objects (`textRole`, and `colorRole` for an entity
  * square; entities without a colour get `KanteStyle.entityFallbackColor`). Typing filters
  * (any part, case-insensitive); ↑ ↓ move, Enter picks, Esc closes; the button shows the
- * whole list. `activated(index)` gives the index in `model`.
+ * whole list and opens on the current entry (not with `keepText: false`, where a pick is no current entry). `activated(index)` gives the index in `model`.
  * `allowNew` adds an "add" row when nothing matches exactly: Enter or a tap emits
  * `newEntered(text)`. `keepText: false` clears the field after a pick (see KanteTagPicker);
  * `exclude` hides entries by text. `sectionRole` groups the rows under headings (entries of
@@ -43,7 +42,7 @@ FocusScope {
     property int maxRows: 8
     /** Kante: draw the field's sunken box (false inside a framed container). */
     property bool kanteFrame: true
-    readonly property alias popupOpen: popup.visible
+    readonly property alias popupOpen: listPopup.visible
     readonly property alias editText: input.text
     /** Row under the keyboard in the list (index in `matches`). */
     property int highlighted: 0
@@ -128,9 +127,10 @@ FocusScope {
     readonly property bool offersNew: allowNew && query !== "" && !exactMatch
     readonly property int rowCount: matches.length + (offersNew ? 1 : 0)
 
+    /** Opens the list on the current entry (row 0 when filtering, without one or with `keepText: false`), so Enter keeps it. */
     function openList() {
-        highlighted = 0
-        popup.open()
+        highlighted = filtering || !keepText ? 0 : Math.max(0, matches.indexOf(currentIndex))
+        listPopup.open()
     }
     /** The list's place: x from the field, the side from `popupAnchor` (in the field's coordinates). */
     function placeList(w, h) {
@@ -142,11 +142,11 @@ FocusScope {
     }
     /** Closes the list and ends the filter (the field shows the current entry again). */
     function close() {
-        popup.close()
+        listPopup.close()
         reset()
     }
     function move(delta) {
-        if (!popup.visible) {
+        if (!listPopup.visible) {
             openList()
             return
         }
@@ -162,7 +162,7 @@ FocusScope {
         var isNew = row >= matches.length
         var index = isNew ? -1 : matches[row]
         var text = query
-        popup.close()
+        listPopup.close()
         filtering = false
         if (isNew) {
             input.text = keepText ? text : ""
@@ -175,7 +175,7 @@ FocusScope {
     }
     /** Enter: picks the keyboard row; typed text with a closed list opens it first. */
     function enter(event) {
-        if (popup.visible && rowCount > 0) {
+        if (listPopup.visible && rowCount > 0) {
             choose(highlighted)
             return
         }
@@ -196,15 +196,15 @@ FocusScope {
         }
     }
 
-    // The button sits inside the field's right end; the text keeps clear of it.
+    // The swatch lies over the field.
     Item {
         anchors.fill: parent
 
-        KanteTextField {
+        KanteTextFieldWithPopup {
             id: input
             anchors.fill: parent
-            rightPadding: button.width + KanteStyle.unit(6)
             focus: true
+            popup: listPopup
             kanteFrame: root.kanteFrame
             text: root.keepText ? root.currentText : ""
             placeholderText: root.placeholderText
@@ -212,8 +212,8 @@ FocusScope {
             onTextEdited: {
                 root.filtering = true
                 root.highlighted = 0
-                if (!popup.visible) {
-                    popup.open()
+                if (!listPopup.visible) {
+                    listPopup.open()
                 }
             }
             onActiveFocusChanged: {
@@ -222,7 +222,7 @@ FocusScope {
                     selectAll()
                     return
                 }
-                popup.close()
+                listPopup.close()
                 root.reset()
             }
             Keys.onPressed: function (event) {
@@ -231,17 +231,30 @@ FocusScope {
                     root.backspaceOnEmpty()
                 }
             }
-            Keys.onDownPressed: root.move(1)
+            onOpenByKey: root.move(1)
+            onOpenByButton: {
+                root.filtering = false
+                input.forceActiveFocus()
+                root.openList()
+            }
+            onDismissed: root.reset()
             Keys.onUpPressed: root.move(-1)
             Keys.onReturnPressed: function (event) { root.enter(event) }
             Keys.onEnterPressed: function (event) { root.enter(event) }
-            Keys.onEscapePressed: function (event) {
-                if (!popup.visible) {
-                    event.accepted = false
-                    return
+
+            // Down chevron: a flat triangle.
+            mark: Shape {
+                anchors.centerIn: parent
+                width: KanteStyle.unit(10)
+                height: KanteStyle.unit(6)
+                ShapePath {
+                    strokeColor: "transparent"
+                    fillColor: KanteStyle.textColor
+                    startX: 0; startY: 0
+                    PathLine { x: KanteStyle.unit(10); y: 0 }
+                    PathLine { x: KanteStyle.unit(5); y: KanteStyle.unit(6) }
+                    PathLine { x: 0; y: 0 }
                 }
-                popup.close()
-                root.reset()
             }
         }
         // Entity square of the current entry, left in the field.
@@ -261,46 +274,10 @@ FocusScope {
             when: swatch.visible
             restoreMode: Binding.RestoreBindingOrValue
         }
-        KanteToolButton {
-            id: button
-            anchors.right: parent.right
-            anchors.rightMargin: KanteStyle.unit(2)
-            anchors.verticalCenter: parent.verticalCenter
-            height: Math.max(KanteStyle.unit(20), input.height - KanteStyle.unit(4))
-            width: height
-            padding: 0
-            display: QQC2.AbstractButton.IconOnly
-            focusPolicy: Qt.NoFocus
-            Accessible.name: root.placeholderText
-            onClicked: {
-                if (popup.visible) {
-                    popup.close()
-                    return
-                }
-                root.filtering = false
-                input.forceActiveFocus()
-                root.openList()
-            }
-
-            // Down chevron: a flat triangle.
-            Shape {
-                anchors.centerIn: parent
-                width: KanteStyle.unit(10)
-                height: KanteStyle.unit(6)
-                ShapePath {
-                    strokeColor: "transparent"
-                    fillColor: KanteStyle.textColor
-                    startX: 0; startY: 0
-                    PathLine { x: KanteStyle.unit(10); y: 0 }
-                    PathLine { x: KanteStyle.unit(5); y: KanteStyle.unit(6) }
-                    PathLine { x: 0; y: 0 }
-                }
-            }
-        }
     }
 
     QQC2.Popup {
-        id: popup
+        id: listPopup
         objectName: "popup"
         width: root.width
         padding: KanteStyle.unit(4)
@@ -316,15 +293,17 @@ FocusScope {
         y: place.above ? place.top - height - KanteStyle.unit(2) : place.y
         height: Math.max(minHeight, Math.min(implicitHeight, place.room))
 
-        KantePopupSkin { popup: popup }
+        // The size is settled once open: bring the highlighted row into view.
+        onOpened: list.positionViewAtIndex(root.highlighted, ListView.Contain)
 
-        contentItem: ListView {
+        KantePopupSkin { popup: listPopup }
+
+        contentItem: KanteListView {
             id: list
-            clip: true
             model: root.rowCount
             currentIndex: root.highlighted
-            boundsBehavior: Flickable.StopAtBounds
-            QQC2.ScrollBar.vertical: QQC2.ScrollBar { policy: list.contentHeight > list.height ? QQC2.ScrollBar.AsNeeded : QQC2.ScrollBar.AlwaysOff }
+            // The bar starts below the popup's cut corner.
+            barTop: KanteStyle.themed ? Math.max(0, KanteStyle.chamferSmall + KanteStyle.unit(2) - listPopup.topPadding) : 0
 
             delegate: Item {
                 id: row
@@ -333,11 +312,11 @@ FocusScope {
                 readonly property int modelIndex: isNew ? -1 : root.matches[index]
                 readonly property bool current: index === root.highlighted
                 readonly property real headHeight: root.startsSection(index) ? root.headingHeight : 0
-                width: ListView.view.width
+                width: list.rowWidth
                 height: headHeight + root.rowHeight
 
                 // Section heading: a small label over the first row of its section.
-                Text {
+                KanteText {
                     visible: row.headHeight > 0
                     x: KanteStyle.unit(10)
                     width: parent.width - 2 * x
@@ -345,7 +324,8 @@ FocusScope {
                     verticalAlignment: Text.AlignBottom
                     bottomPadding: KanteStyle.unit(3)
                     elide: Text.ElideRight
-                    text: visible ? root.sectionAt(row.modelIndex) : ""
+                    text: KanteStyle.caps(visible ? root.sectionAt(row.modelIndex) : "", font)
+                    Accessible.name: visible ? root.sectionAt(row.modelIndex) : ""
                     color: KanteStyle.mutedTextColor
                     font: KanteStyle.labelFont()
                 }
@@ -373,13 +353,13 @@ FocusScope {
                             Layout.preferredHeight: KanteStyle.unit(10)
                             color: row.isNew ? "transparent" : root.colorAt(row.modelIndex)
                         }
-                        Text {
+                        KanteText {
                             visible: row.isNew
                             text: "+"
                             color: KanteStyle.focusColor
                             font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
                         }
-                        Text {
+                        KanteText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: row.isNew ? root.newText.arg(root.query) : root.textAt(row.modelIndex)

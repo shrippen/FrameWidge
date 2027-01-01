@@ -7,15 +7,15 @@ Item {
     id: box
 
     property string text: ""
-    property string copyText: "Kopieren"
-    property string copiedText: "Kopiert"
+    property string copyText: qsTr("Copy")
+    property string copiedText: qsTr("Copied")
     property bool copied: false
     signal copiedToClipboard()
 
     function copy() {
-        clip.text = box.text
-        clip.selectAll()
-        clip.copy()
+        clipboard.text = box.text
+        clipboard.selectAll()
+        clipboard.copy()
         box.copied = true
         reset.restart()
         box.copiedToClipboard()
@@ -24,7 +24,7 @@ Item {
     implicitWidth: KanteStyle.unit(360)
     implicitHeight: KanteStyle.heightMedium
 
-    TextEdit { id: clip; visible: false }
+    TextEdit { id: clipboard; visible: false }
     Timer { id: reset; interval: 1500; onTriggered: box.copied = false }
 
     Rectangle { anchors.fill: parent; color: KanteStyle.sunkenColor; border.width: 1; border.color: KanteStyle.frameColor }
@@ -33,7 +33,7 @@ Item {
         anchors.fill: parent
         anchors.leftMargin: KanteStyle.unit(12)
         spacing: KanteStyle.unit(8)
-        Text {
+        KanteText {
             Layout.fillWidth: true
             text: box.text
             color: KanteStyle.focusColor

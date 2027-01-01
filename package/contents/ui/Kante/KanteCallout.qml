@@ -54,7 +54,7 @@ Item {
         anchors.topMargin: KanteStyle.unit(16)
         spacing: KanteStyle.unit(10)
 
-        Text {
+        KanteText {
             Layout.alignment: Qt.AlignTop
             text: callout.sign
             color: callout.tone
@@ -63,15 +63,18 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
-            Text {
+            KanteText {
                 visible: callout.title.length > 0
                 Layout.fillWidth: true
-                text: callout.title
+                text: KanteStyle.caps(callout.title, font)
+                Accessible.name: callout.title
                 color: KanteStyle.strongTextColor
                 font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.05)
                 wrapMode: Text.WordWrap
             }
-            Text {
+            // Without text no empty line under the title (1.51: 40 px too tall).
+            KanteText {
+                visible: callout.text.length > 0
                 Layout.fillWidth: true
                 text: callout.text
                 color: KanteStyle.textColor
@@ -88,23 +91,24 @@ Item {
                 spacing: KanteStyle.unit(8)
             }
         }
-        Text {
+        KanteText {
             visible: callout.dismissible
             Layout.alignment: Qt.AlignTop
             text: "×"
             color: closeHover.hovered ? KanteStyle.strongTextColor : KanteStyle.mutedTextColor
             font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize * 1.2, true)
             HoverHandler { id: closeHover }
-            TapHandler {
-                onTapped: {
-                    callout.dismissed()
-                    if (callout.autoHide) {
-                        callout.visible = false
-                    }
+            function dismiss() {
+                callout.dismissed()
+                if (callout.autoHide) {
+                    callout.visible = false
                 }
             }
+            TapHandler { onTapped: parent.dismiss() }
             Accessible.role: Accessible.Button
             Accessible.name: "×"
+            // Screen readers close it through this, not through a tap.
+            Accessible.onPressAction: dismiss()
         }
     }
 }

@@ -5,7 +5,8 @@ import "."
 /**
  * Bar chart in the data palette. `values` is a list of numbers (one series, colour
  * `series`) or of lists (stacked, one colour per part); `labels` sit under the bars.
- * `goal` draws a dashed yellow goal line (negative: none), `highlight` marks one bar
+ * `goal` draws a dashed yellow goal line (negative: none; `goalColor` another colour, `goalLabel` a
+ * word written above it at the right end, e.g. "Ziel 5 min"), `highlight` marks one bar
  * in the accent. No rounded bars, a 1 px grid, mono labels.
  * `stackColors` gives the parts of a stack their own colours (e.g. project colours; the
  * data palette where missing). `axis` labels the scale on the left at even steps;
@@ -17,6 +18,19 @@ import "."
  * turns it off.
  * `compact` is a bar sparkline: no grid but the base line, no labels under the bars (they
  * still title the read-out, which then opens above the chart), thinner gaps, small size.
+ * Histograms (1.23): `edgeLabels` label the column edges (values.length + 1 labels, ""
+ * skips one) instead of the bar centres, `edgeUnit` names their unit at the right end,
+ * `markers` draw vertical lines [{at, label, dashed}] where `at` counts columns from the
+ * left edge (2.5 = the middle of the third bar), `barFill` is the share of a column the
+ * bar fills (1 = bars touch), `wholeSteps` keeps the axis on whole numbers (counts).
+ * KanteTimingHistogram is configured this way.
+ * `ranges` (1.44) shade spans behind the bars [{from, to, label}], in columns as `markers`
+ * (e.g. a target band): a tint, dashed edges and the label at the top, not colour alone.
+ * `minValue` (1.64) is the floor of the scale (default 0): the axis, the grid and the bars start
+ * there (Mitori's averages 1–4: `minValue: 1`, `maxValue: 4`); a stack loses its bottom part
+ * below it. `minBarHeight` (1.64, pixels) is the least height of a bar with a value, so a bar
+ * on the floor still shows (a value below the floor too, it looks the same); the read-out says
+ * the real value.
  */
 Item {
     id: chart
@@ -29,17 +43,29 @@ Item {
     property var values: []
     property var labels: []
     property real goal: -1
+    /** Colour of the goal line; the accent colour by default. */
+    property color goalColor: KanteStyle.accentColor
+    /** Text above the goal line at its right end; none by default. */
+    property string goalLabel: ""
     property int series: 0
     property int highlight: -1
     /** Top of the scale; 0 = the largest value or goal. */
     property real maxValue: 0
+    /** Floor of the scale (1.64): axis, grid and bars start here. */
+    property real minValue: 0
+    /** Least height of a bar with a value, in pixels (1.64; e.g. KanteStyle.unit(3)); 0: none. */
+    property real minBarHeight: 0
     /** Colour of part k of every stack; the data palette where missing. */
     property var stackColors: []
     property bool axis: false
+    /** Title of the value axis, written upwards left of its labels (1.49; e.g. "Noten"). */
+    property string axisTitle: ""
     property int valueFormat: KanteBarChart.ValueFormat.Number
     /** Optional function (number) -> string for the axis; overrides `valueFormat`. */
     property var formatter: null
     property string unit: ""
+    /** Its decimal point is used in the values; the language of the system by default. */
+    property var locale: Qt.locale()
     property bool readout: true
     /** Bar under the pointer, -1 for none. */
     property int hoverIndex: -1
@@ -48,13 +74,24 @@ Item {
     /** Names of the stack parts in the read-out (e.g. the projects); optional. */
     property var partNames: []
     property bool compact: false
+    /** Labels at the column edges (histogram bins); replaces the labels under the bars. */
+    property var edgeLabels: []
+    /** Unit of the edge labels, at the right end of their row. */
+    property string edgeUnit: ""
+    /** Vertical lines [{at, label, dashed}], `at` in columns from the left edge. */
+    property var markers: []
+    property var ranges: []
+    /** Axis steps on whole numbers only (counts): 1, 2, 5, 10, … */
+    property bool wholeSteps: false
+    /** Share of a column the bar fills. */
+    property real barFill: compact ? 0.72 : 0.55
 
     /** Largest total (value or goal), before rounding to the axis steps. */
     readonly property real dataMax: {
-        if (maxValue > 0) {
+        if (maxValue > 0 && maxValue > minValue) {
             return maxValue
         }
-        var m = Math.max(goal, 0)
+        var m = Math.max(goal, 0, minValue)
         for (var i = 0; i < values.length; i++) {
             var v = values[i]
             var total = 0
@@ -67,16 +104,20 @@ Item {
             }
             m = Math.max(m, total)
         }
-        return m > 0 ? m : 1
+        return m > minValue ? m : minValue + 1
     }
     /** Distance between two axis labels: 1-2-5 steps, for hours ¼, ½, 1, 2, 4, 6, 8, 12, 24. */
-    readonly property real axisStep: niceStep(dataMax / 4)
-    /** Top of the scale: with an axis, rounded up to a whole step. */
-    readonly property real scaleMax: axis && maxValue <= 0 ? Math.ceil(dataMax / axisStep - 1e-9) * axisStep : dataMax
-    readonly property int gridLines: axis ? Math.round(scaleMax / axisStep) + 1 : 3
+    readonly property real axisStep: niceStep((dataMax - minValue) / 4)
+    /** Top of the scale: with an axis, rounded up to a whole step above the floor. */
+    readonly property real scaleMax: axis && !(maxValue > 0 && maxValue > minValue)
+        ? minValue + Math.ceil((dataMax - minValue) / axisStep - 1e-9) * axisStep : dataMax
+    /** Height of the scale in values, floor to top. */
+    readonly property real scaleSpan: Math.max(1e-9, scaleMax - minValue)
+    readonly property int gridLines: axis ? Math.round(scaleSpan / axisStep) + 1 : 3
     readonly property real labelHeight: compact ? 0 : KanteStyle.unit(16)
     readonly property real plotHeight: height - labelHeight
-    readonly property real padLeft: axis ? axisWidth.width + KanteStyle.unit(8) : 0
+    readonly property real padLeft: axis ? axisWidth.width + KanteStyle.unit(8)
+                                           + (axisTitleText.visible ? axisTitleText.height + KanteStyle.unit(4) : 0) : 0
     readonly property real plotWidth: width - padLeft
 
     function niceStep(raw) {
@@ -84,29 +125,23 @@ Item {
             return 1
         }
         if (valueFormat === KanteBarChart.ValueFormat.Hours && formatter === null) {
-            var hours = [0.25, 0.5, 1, 2, 4, 6, 8, 12, 24, 48, 168]
-            for (var i = 0; i < hours.length; i++) {
-                if (hours[i] >= raw) {
-                    return hours[i]
-                }
-            }
-            return Math.ceil(raw / 24) * 24
+            return KanteAxisMath.hourStep(raw)
         }
-        var p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10))
-        var f = raw / p
-        return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p
+        if (wholeSteps) {
+            return KanteAxisMath.wholeStep(raw)
+        }
+        return KanteAxisMath.niceStep(raw)
     }
 
-    /** A value as the axis shows it: 7.5 -> "7:30" in Hours, "7.5" + unit otherwise. */
+    /** A value as the axis shows it: 7.5 -> "7:30" in Hours, "7.5" + unit otherwise ("7,5" in German). */
     function format(v) {
         if (typeof formatter === "function") {
             return formatter(v)
         }
         if (valueFormat === KanteBarChart.ValueFormat.Hours) {
-            var total = Math.round(v * 60)
-            return Math.floor(total / 60) + ":" + String(total % 60).padStart(2, "0") + unit
+            return KanteTimeMath.hoursMinutes(v) + unit
         }
-        return Math.round(v * 100) / 100 + unit
+        return KanteAxisMath.numberText(Math.round(v * 100) / 100, locale) + unit
     }
 
     function partsOf(i) {
@@ -115,6 +150,25 @@ Item {
     }
     function totalOf(i) {
         return partsOf(i).reduce(function (a, b) { return a + b }, 0)
+    }
+    /** Pixels from the floor up to value v (0 at or below the floor). */
+    function heightOf(v) {
+        return Math.max(0, v - minValue) / scaleSpan * plotHeight
+    }
+    /** Drawn height of bar i: its total above the floor, `minBarHeight` at least; 0 without a value. */
+    function barHeight(i) {
+        if (i < 0 || i >= values.length) {
+            return 0
+        }
+        var v = values[i]
+        if (v === null || v === undefined || (!Array.isArray(v) && isNaN(v))) {
+            return 0
+        }
+        return Math.max(minBarHeight, heightOf(totalOf(i)))
+    }
+    /** Pixel y of value v on the plot. */
+    function yOf(v) {
+        return plotHeight - (v - minValue) / scaleSpan * plotHeight
     }
     readonly property real columnWidth: plotWidth / Math.max(1, values.length)
     /** Bar at x, or -1 outside the plot. */
@@ -125,15 +179,21 @@ Item {
     /** Part of bar i at y (0 = bottom), or -1 above the bar. */
     function partAt(i, py) {
         var parts = partsOf(i)
-        var v = (plotHeight - py) / plotHeight * scaleMax
-        var sum = 0
-        for (var k = 0; k < parts.length; k++) {
-            sum += Math.max(0, parts[k])
-            if (v >= 0 && v <= sum) {
+        var h = plotHeight - py
+        var top = barHeight(i)
+        if (h < 0 || h > top) {
+            return -1
+        }
+        // As drawn, from the top: each upper part its own height, the bottom part the rest (the
+        // floor cuts it, a least height lifts it).
+        var edge = top
+        for (var k = parts.length - 1; k > 0; k--) {
+            edge -= Math.max(0, parts[k]) / scaleSpan * plotHeight
+            if (h > edge) {
                 return k
             }
         }
-        return -1
+        return 0
     }
 
     function partColor(k) {
@@ -147,7 +207,25 @@ Item {
     TextMetrics {
         id: axisWidth
         font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize * 0.85, false)
-        text: chart.format(chart.scaleMax)
+        // Mono figures: the longer text is the wider one (a floor below 0 may be).
+        text: chart.format(chart.minValue).length > chart.format(chart.scaleMax).length
+            ? chart.format(chart.minValue) : chart.format(chart.scaleMax)
+    }
+
+    // Axis title, turned upwards; rotation keeps the centre, so x and y place the turned box
+    // at the left edge, centred on the plot.
+    KanteText {
+        id: axisTitleText
+        objectName: "kanteAxisTitle"
+        visible: chart.axis && !chart.compact && chart.axisTitle !== ""
+        width: Math.min(implicitWidth, chart.plotHeight)
+        elide: Text.ElideRight
+        text: chart.axisTitle
+        color: KanteStyle.mutedTextColor
+        font: axisWidth.font
+        rotation: -90
+        x: (height - width) / 2
+        y: (chart.plotHeight - height) / 2
     }
 
     implicitWidth: KanteStyle.unit(compact ? 120 : 260)
@@ -161,21 +239,56 @@ Item {
             x: chart.padLeft
             width: chart.plotWidth
             height: 1
-            y: chart.axis ? chart.plotHeight - index * chart.axisStep / chart.scaleMax * chart.plotHeight - (index === 0 ? 1 : 0)
+            y: chart.axis ? chart.plotHeight - index * chart.axisStep / chart.scaleSpan * chart.plotHeight - (index === 0 ? 1 : 0)
                           : chart.plotHeight - index * chart.plotHeight / 3 - 1
             color: index === 0 ? KanteStyle.frameColor : KanteStyle.ruleColor
         }
     }
     Repeater {
         model: chart.axis ? chart.gridLines : 0
-        delegate: Text {
+        delegate: KanteText {
             required property int index
-            readonly property real lineY: chart.plotHeight - index * chart.axisStep / chart.scaleMax * chart.plotHeight
+            readonly property real lineY: chart.plotHeight - index * chart.axisStep / chart.scaleSpan * chart.plotHeight
             x: chart.padLeft - width - KanteStyle.unit(6)
             y: Math.max(0, Math.min(chart.plotHeight - height / 2, lineY - height / 2))
-            text: chart.format(index * chart.axisStep)
+            text: chart.format(chart.minValue + index * chart.axisStep)
             color: KanteStyle.mutedTextColor
             font: axisWidth.font
+        }
+    }
+
+    // Ranges behind the bars: tint and dashed edges; their labels follow the markers'.
+    Repeater {
+        model: chart.ranges
+        delegate: Item {
+            id: range
+            required property var modelData
+            required property int index
+            readonly property real from: Math.max(0, Math.min(chart.values.length, Number(modelData.from)))
+            readonly property real to: Math.max(0, Math.min(chart.values.length, Number(modelData.to)))
+            objectName: "kanteRange"
+            visible: !isNaN(from) && !isNaN(to) && to > from
+            x: chart.padLeft + from * chart.columnWidth
+            width: (to - from) * chart.columnWidth
+            height: chart.plotHeight
+            Rectangle {
+                anchors.fill: parent
+                color: KanteStyle.tint1Color
+            }
+            Shape {
+                anchors.fill: parent
+                ShapePath {
+                    strokeColor: KanteStyle.mutedTextColor
+                    strokeWidth: 1
+                    strokeStyle: ShapePath.DashLine
+                    dashPattern: [4, 3]
+                    fillColor: "transparent"
+                    startX: 0.5; startY: 0
+                    PathLine { x: 0.5; y: chart.plotHeight }
+                    PathMove { x: range.width - 0.5; y: 0 }
+                    PathLine { x: range.width - 0.5; y: chart.plotHeight }
+                }
+            }
         }
     }
 
@@ -202,18 +315,13 @@ Item {
                 }
                 Column {
                     id: stack
-                    width: col.width * (chart.compact ? 0.72 : 0.55)
+                    objectName: "kanteBar"
+                    width: col.width * Math.max(0.05, Math.min(1, chart.barFill))
                     x: (col.width - width) / 2
                     y: chart.plotHeight - height
-                    height: {
-                        var t = 0
-                        if (col.stacked) {
-                            for (var k = 0; k < col.value.length; k++) t += col.value[k]
-                        } else {
-                            t = col.value
-                        }
-                        return Math.max(0, t) / chart.scaleMax * chart.plotHeight
-                    }
+                    height: chart.barHeight(col.index)
+                    // Above a floor the bottom part is cut where the parts reach below it.
+                    clip: chart.minValue !== 0
                     Behavior on height { NumberAnimation { duration: KanteStyle.durationSlow; easing.type: Easing.OutCubic } }
                     // A stacked column paints from the top; the first part is at the bottom.
                     Repeater {
@@ -222,7 +330,18 @@ Item {
                             required property int index
                             readonly property real part: col.stacked ? col.value[col.value.length - 1 - index] : col.value
                             width: stack.width
-                            height: chart.scaleMax > 0 ? Math.max(0, part) / chart.scaleMax * chart.plotHeight : 0
+                            // The bottom part fills the rest of the bar: the floor cuts it, a
+                            // least height lifts it.
+                            height: {
+                                if (partIndex > 0) {
+                                    return Math.max(0, part) / chart.scaleSpan * chart.plotHeight
+                                }
+                                var above = 0
+                                for (var k = 1; col.stacked && k < col.value.length; k++) {
+                                    above += Math.max(0, col.value[k]) / chart.scaleSpan * chart.plotHeight
+                                }
+                                return Math.max(0, stack.height - above)
+                            }
                             readonly property int partIndex: col.stacked ? col.value.length - 1 - index : 0
                             color: col.stacked ? chart.partColor(partIndex)
                                 : (col.index === chart.highlight ? KanteStyle.accentColor : KanteStyle.dataColor(chart.series))
@@ -231,8 +350,8 @@ Item {
                         }
                     }
                 }
-                Text {
-                    visible: !chart.compact
+                KanteText {
+                    visible: !chart.compact && !(chart.edgeLabels && chart.edgeLabels.length > 0)
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: chart.plotHeight + KanteStyle.unit(3)
                     text: chart.labels && chart.labels.length > col.index ? chart.labels[col.index] : ""
@@ -245,17 +364,139 @@ Item {
 
     // Goal line, dashed.
     Shape {
-        visible: chart.goal >= 0
+        objectName: "kanteGoal"
+        visible: chart.goal >= 0 && chart.goal >= chart.minValue
         anchors.fill: parent
         ShapePath {
-            strokeColor: KanteStyle.accentColor
+            strokeColor: chart.goalColor
             strokeWidth: 1.5
             strokeStyle: ShapePath.DashLine
             dashPattern: [4, 3]
             fillColor: "transparent"
             startX: chart.padLeft
-            startY: chart.plotHeight - chart.goal / chart.scaleMax * chart.plotHeight
-            PathLine { x: chart.width; y: chart.plotHeight - chart.goal / chart.scaleMax * chart.plotHeight }
+            startY: chart.yOf(chart.goal)
+            PathLine { x: chart.width; y: chart.yOf(chart.goal) }
+        }
+    }
+    // Its name, above the line at the right end (below it when the line is at the top).
+    Rectangle {
+        objectName: "kanteGoalLabel"
+        visible: chart.goalLabel !== "" && chart.goal >= 0 && chart.goal >= chart.minValue
+        z: 1
+        x: chart.width - width
+        y: chart.yOf(chart.goal) - height - 1 >= 0 ? chart.yOf(chart.goal) - height - 1
+                                                   : Math.min(chart.yOf(chart.goal) + 2, chart.height - height)
+        width: goalText.implicitWidth + KanteStyle.unit(8)
+        height: goalText.implicitHeight + KanteStyle.unit(2)
+        color: Qt.alpha(KanteStyle.dialogColor, 0.85)
+        KanteText {
+            id: goalText
+            anchors.centerIn: parent
+            text: chart.goalLabel
+            color: KanteStyle.strongTextColor
+            font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize * 0.85, false)
+        }
+    }
+
+    // Edge labels (histogram bins) with a tick each, and their unit at the right end.
+    Repeater {
+        model: !chart.compact && chart.edgeLabels ? chart.edgeLabels.length : 0
+        delegate: Item {
+            required property int index
+            readonly property string label: String(chart.edgeLabels[index])
+            visible: label !== ""
+            x: chart.padLeft + index * chart.columnWidth
+            y: chart.plotHeight
+            Rectangle { x: 0; width: 1; height: KanteStyle.unit(3); color: KanteStyle.frameColor }
+            KanteText {
+                x: Math.max(-parent.x, Math.min(chart.width - parent.x - width - (chart.edgeUnit !== "" ? unitText.width + KanteStyle.unit(6) : 0), -width / 2))
+                y: KanteStyle.unit(3)
+                text: parent.label
+                color: KanteStyle.mutedTextColor
+                font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize * 0.85, false)
+            }
+        }
+    }
+    KanteText {
+        id: unitText
+        visible: !chart.compact && chart.edgeUnit !== "" && chart.edgeLabels && chart.edgeLabels.length > 0
+        x: chart.width - width
+        y: chart.plotHeight + KanteStyle.unit(3)
+        text: chart.edgeUnit
+        color: KanteStyle.mutedTextColor
+        font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize * 0.85, true)
+    }
+
+    // Markers: vertical lines with a label at the top (e.g. zero and mean of a histogram).
+    Repeater {
+        model: chart.markers
+        delegate: Item {
+            id: marker
+            required property var modelData
+            required property int index
+            readonly property real mx: chart.padLeft + Number(modelData.at) * chart.columnWidth
+            visible: !isNaN(mx) && Number(modelData.at) >= 0 && Number(modelData.at) <= chart.values.length
+            x: Math.round(mx)
+            width: 1
+            height: chart.plotHeight
+            z: 1
+            Shape {
+                anchors.fill: parent
+                ShapePath {
+                    strokeColor: KanteStyle.strongTextColor
+                    strokeWidth: Math.max(1.5, KanteStyle.unit(2))
+                    strokeStyle: marker.modelData.dashed ? ShapePath.DashLine : ShapePath.SolidLine
+                    dashPattern: [3, 2]
+                    fillColor: "transparent"
+                    startX: 0; startY: 0
+                    PathLine { x: 0; y: chart.plotHeight }
+                }
+            }
+            Rectangle {
+                visible: !!marker.modelData.label
+                readonly property bool flip: marker.mx + width + KanteStyle.unit(4) > chart.width
+                x: flip ? -width - KanteStyle.unit(3) : KanteStyle.unit(3)
+                // One row per marker, so labels of close lines do not cover each other.
+                y: marker.index * (height + KanteStyle.unit(2))
+                width: markerText.implicitWidth + KanteStyle.unit(8)
+                height: markerText.implicitHeight + KanteStyle.unit(2)
+                color: Qt.alpha(KanteStyle.dialogColor, 0.85)
+                KanteText {
+                    id: markerText
+                    anchors.centerIn: parent
+                    text: marker.modelData.label || ""
+                    color: KanteStyle.strongTextColor
+                    font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize * 0.85, true)
+                }
+            }
+        }
+    }
+
+    // Range labels above the bars, one row each below the marker labels.
+    Repeater {
+        model: chart.ranges
+        delegate: Rectangle {
+            id: rangeLabel
+            required property var modelData
+            required property int index
+            readonly property real from: Math.max(0, Math.min(chart.values.length, Number(modelData.from)))
+            readonly property real to: Math.max(0, Math.min(chart.values.length, Number(modelData.to)))
+            // Only with its band: a range clipped to nothing has no label either.
+            objectName: "kanteRangeLabel"
+            visible: !!modelData.label && !isNaN(from) && !isNaN(to) && to > from
+            x: Math.min(chart.padLeft + from * chart.columnWidth + KanteStyle.unit(3), chart.width - width)
+            y: (chart.markers.length + index) * (height + KanteStyle.unit(2))
+            z: 1
+            width: rangeText.implicitWidth + KanteStyle.unit(8)
+            height: rangeText.implicitHeight + KanteStyle.unit(2)
+            color: Qt.alpha(KanteStyle.dialogColor, 0.85)
+            KanteText {
+                id: rangeText
+                anchors.centerIn: parent
+                text: rangeLabel.modelData.label || ""
+                color: KanteStyle.mutedTextColor
+                font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize * 0.85, true)
+            }
         }
     }
 
@@ -278,7 +519,7 @@ Item {
     }
 
     // Read-out box: label, the parts (stacked: bottom part last, as drawn) and the total.
-    Rectangle {
+    KanteReadout {
         id: box
         readonly property real cx: chart.padLeft + (chart.hoverIndex + 0.5) * chart.columnWidth
         readonly property var parts: chart.partsOf(chart.hoverIndex)
@@ -289,42 +530,34 @@ Item {
                 : Math.min(chart.width - width, cx + chart.columnWidth * 0.3 + KanteStyle.unit(6))
         y: chart.compact ? -height - KanteStyle.unit(4) : KanteStyle.unit(4)
         z: 2
-        width: lines.implicitWidth + KanteStyle.unit(16)
-        height: lines.implicitHeight + KanteStyle.unit(10)
-        color: Qt.alpha(KanteStyle.dialogColor, 0.92)
-        border.width: 1
-        border.color: KanteStyle.frameColor
-        Column {
-            id: lines
-            x: KanteStyle.unit(8)
-            y: KanteStyle.unit(5)
-            Text {
-                visible: chart.hoverIndex >= 0 && chart.hoverIndex < chart.labels.length
-                text: visible ? chart.labels[chart.hoverIndex] : ""
-                color: KanteStyle.mutedTextColor
-                font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize * 0.85, false)
+
+        KanteReadout.Caption {
+            visible: chart.hoverIndex >= 0 && chart.hoverIndex < chart.labels.length
+            text: visible ? chart.labels[chart.hoverIndex] : ""
+        }
+        Repeater {
+            model: box.visible ? box.parts.length : 0
+            // A square in the part's colour says which part a line is.
+            delegate: KanteReadout.Line {
+                required property int index
+                readonly property int part: box.parts.length - 1 - index
+                readonly property string name: chart.partNames && part < chart.partNames.length ? chart.partNames[part] : ""
+                readonly property bool strong: !box.stacked || chart.hoverPart === part
+                // Empty parts of a stack are not listed ("Ops 0:00" says nothing).
+                visible: !box.stacked || box.parts[part] !== 0
+                swatch: box.stacked ? chart.partColor(part)
+                      : (chart.hoverIndex === chart.highlight ? KanteStyle.accentColor : KanteStyle.dataColor(chart.series))
+                value: (name !== "" ? name + "  " : "") + chart.format(box.parts[part])
+                valueColor: strong ? KanteStyle.strongTextColor : KanteStyle.textColor
+                valueFont: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, strong)
             }
-            Repeater {
-                model: box.visible ? box.parts.length : 0
-                delegate: Text {
-                    required property int index
-                    readonly property int part: box.parts.length - 1 - index
-                    readonly property string name: chart.partNames && part < chart.partNames.length ? chart.partNames[part] : ""
-                    // Empty parts of a stack are not listed ("Ops 0:00" says nothing).
-                    visible: !box.stacked || box.parts[part] !== 0
-                    text: (name !== "" ? name + "  " : "") + chart.format(box.parts[part])
-                    color: box.stacked ? chart.partColor(part)
-                         : (chart.hoverIndex === chart.highlight ? KanteStyle.accentTextColor : KanteStyle.dataColor(chart.series))
-                    font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, !box.stacked || chart.hoverPart === part)
-                }
-            }
-            Text {
-                // Only with two or more non-empty parts: one part would repeat its own value.
-                visible: box.stacked && box.parts.filter(function (v) { return v !== 0 }).length > 1
-                text: "Σ " + chart.format(chart.totalOf(chart.hoverIndex))
-                color: KanteStyle.strongTextColor
-                font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, true)
-            }
+        }
+        KanteText {
+            // Only with two or more non-empty parts: one part would repeat its own value.
+            visible: box.stacked && box.parts.filter(function (v) { return v !== 0 }).length > 1
+            text: "Σ " + chart.format(chart.totalOf(chart.hoverIndex))
+            color: KanteStyle.strongTextColor
+            font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, true)
         }
     }
 }

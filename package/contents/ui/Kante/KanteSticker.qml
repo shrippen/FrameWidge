@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import "."
 
 /**
@@ -36,9 +35,10 @@ Item {
             color: sticker.dot
             anchors.verticalCenter: parent.verticalCenter
         }
-        Text {
+        KanteText {
             anchors.verticalCenter: parent.verticalCenter
-            text: sticker.text
+            text: KanteStyle.caps(sticker.text, font)
+            Accessible.name: sticker.text
             color: sticker.ink
             font: KanteStyle.labelFont()
         }
