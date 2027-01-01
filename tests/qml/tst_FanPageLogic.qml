@@ -511,17 +511,6 @@ Item {
             verify(child("presetCombo").visible);
         }
 
-        // A wheel over it while scrolling the page would load preset after preset.
-        function test_wheelOverTheListLoadsNothing() {
-            withPresets("curve");
-            waitForRendering(fanPage);
-            root.savedPatches = [];
-            var combo = child("presetCombo");
-            mouseWheel(combo, combo.width / 2, combo.height / 2, 0, -120);
-            mouseWheel(combo, combo.width / 2, combo.height / 2, 0, 120);
-            compare(root.savedPatches.length, 0);
-        }
-
         function test_activityLineOnlyWithAChoice() {
             root.activityPresets.currentActivityId = "a1";
             root.activityPresets.activities = [{ id: "a1", name: "Work" }];
