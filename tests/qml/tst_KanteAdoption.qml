@@ -8,6 +8,9 @@ import "../../package/contents/ui/Kante"
 // in System. `root` and `plasmoid` stand in for what main.qml provides.
 Item {
     id: root
+    // The popup's size: a click outside the window is lost.
+    width: 432
+    height: 700
 
     property var configData: null
     property var thermalData: null
@@ -49,6 +52,8 @@ Item {
         id: plasmoid
         property QtObject configuration: QtObject {
             property string fanCurvePresetsJson: "[]"
+            property var hiddenSensors: []
+            property int historyMinutes: 5
         }
     }
 
@@ -196,8 +201,8 @@ Item {
         function seededSensorsPage() {
             var page = createTemporaryObject(sensorsPageComponent, root);
             page.availableSensors = ["CPU", "GPU"];
-            page.selectedSensors = ["GPU"];
-            page.series = { GPU: [[1000, 41], [2000, 57]] };
+            page.hiddenSensors = ["CPU"];
+            page.samples = [{ ts_ms: 1000, temps: ({ CPU: 40, GPU: 41 }) }, { ts_ms: 2000, temps: ({ CPU: 40, GPU: 57 }) }];
             return page;
         }
 
@@ -224,13 +229,31 @@ Item {
             compare(chart.labels.length, 2);
         }
 
-        function test_sensorLegendChipUsesTheLineColor() {
+        function test_sensorRowsUseTheLineColor() {
             root.visualStyle = 1;
             var page = seededSensorsPage();
-            var chips = findAll(page, isChip, []).filter(function(c) { return c.visible; });
-            compare(chips.length, 1);
-            compare(chips[0].text, "GPU");
-            compare(chips[0].chipColor, KanteStyle.dataColor(1));
+            var rows = findAll(page, function(item) { return item.objectName === "sensorRow"; }, []);
+            compare(rows.length, 2);
+            compare(rows[1].dotColor, KanteStyle.dataColor(1));
+
+            var kante = rows[0].control;
+            verify(kante.density !== undefined, "Kante's own list row");
+            compare(kante.Accessible.role, Accessible.CheckBox);
+            waitForRendering(page);
+            mouseClick(kante);
+            verify(rows[0].shown, "CPU was hidden");
+        }
+
+        function test_windowChoiceFollowsTheStyle() {
+            var page = seededSensorsPage();
+            var segmented = find(page, function(item) { return item.currentIndex !== undefined && item.tooltips !== undefined; });
+            verify(!segmented.visible);
+
+            root.visualStyle = 1;
+            verify(segmented.visible);
+            compare(segmented.currentIndex, 1);
+            segmented.select(2);
+            compare(page.windowSeconds, 1800);
         }
 
         // --- Band editor ---

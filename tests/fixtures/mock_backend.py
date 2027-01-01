@@ -107,9 +107,9 @@ def thermal_history():
     now_ms = int(time.time() * 1000)
     future = [{"ts_ms": now_ms + 3600000, "temps": {APU: 99, BOARD: 99}}] if STATE.future else []
     return future + [
-        {"ts_ms": now_ms - 20000, "temps": {APU: 50, BOARD: 45}},
-        {"ts_ms": now_ms - 10000, "temps": {APU: 55, BOARD: 47}},
-        {"ts_ms": now_ms, "temps": {APU: 60, BOARD: 49}},
+        {"ts_ms": now_ms - 20000, "temps": {APU: 50, BOARD: 45}, "rpms": [2000]},
+        {"ts_ms": now_ms - 10000, "temps": {APU: 55, BOARD: 47}, "rpms": [2100]},
+        {"ts_ms": now_ms, "temps": {APU: 60, BOARD: 49}, "rpms": [2200]},
     ]
 
 

@@ -9,6 +9,8 @@ import "MockBus.js" as MockBus
 // it on a private bus. Tests that need it skip() themselves if it's absent.
 Item {
     id: root
+    width: 432
+    height: 700
 
     property bool mockRunning: false
     property var configData: null
@@ -17,6 +19,17 @@ Item {
     // The mock's sensors.
     readonly property string apu: "cpu@4c"
     readonly property string board: "local_f75303@4d"
+
+    QtObject {
+        id: plasmoid
+        property QtObject configuration: QtObject {
+            property var hiddenSensors: []
+            property int historyMinutes: 5
+        }
+    }
+
+    // Counts the writes: a reading must never cause one.
+    SignalSpy { id: hiddenSpy; target: plasmoid.configuration; signalName: "hiddenSensorsChanged" }
 
     function i18n(text) {
         for (var i = 1; i < arguments.length; i++) {
@@ -29,6 +42,7 @@ Item {
 
     TestCase {
         name: "SensorsPageLogic"
+        when: windowShown
         property var sensorsPage: null
 
         function initTestCase() {
@@ -40,12 +54,14 @@ Item {
         function init() {
             root.configData = null;
             root.thermalData = null;
+            plasmoid.configuration.hiddenSensors = [];
+            plasmoid.configuration.historyMinutes = 5;
             if (root.mockRunning) {
                 var done = false;
                 MockBus.call("Reset", function() { done = true; });
                 tryVerify(function() { return done; }, 2000);
             }
-            sensorsPage = createTemporaryObject(sensorsPageComponent, root);
+            sensorsPage = createTemporaryObject(sensorsPageComponent, root, { width: 432 });
         }
 
         // Calls of `member` in the mock backend's request log.
@@ -79,23 +95,187 @@ Item {
             compare(sensorsPage.selectedSensors, ["CPU", "GPU", "SSD"]);
         }
 
-        function test_sensorSelection_notOverwrittenByLaterThermalUpdates() {
-            root.thermalData = { temps: { CPU: 50, GPU: 40 } };
-            sensorsPage.selectedSensors = ["CPU"]; // user deselected GPU
-            root.thermalData = { temps: { CPU: 51, GPU: 41 } }; // next poll tick
-            compare(sensorsPage.selectedSensors, ["CPU"], "user's selection must survive further polling");
+        // Samples of the test's own: the reply to the page's first fetch is dropped.
+        function hold(samples) {
+            sensorsPage.samplesGeneration++;
+            sensorsPage.samples = samples;
+        }
+
+        function rows() {
+            var found = [];
+            (function walk(item) {
+                if (item.objectName === "sensorRow") found.push(item);
+                for (var i = 0; i < item.children.length; i++) walk(item.children[i]);
+            })(sensorsPage);
+            return found;
+        }
+
+        function twoSensors(apu, board) {
+            root.thermalData = { temps: { "cpu@4c": apu, "local_f75303@4d": board } };
+        }
+
+        function test_rows_showNamesRangeAndCurrentValue() {
+            hold([
+                { ts_ms: 1000, temps: ({ "cpu@4c": 62, "local_f75303@4d": 61 }) },
+                { ts_ms: 2000, temps: ({ "cpu@4c": 76, "local_f75303@4d": 63 }) }]);
+            twoSensors(67, 62);
+
+            var list = rows();
+            compare(list.length, 2);
+            compare(list[0].label, "CPU");
+            compare(list[0].rawName, root.apu);
+            compare(list[0].rangeText, "min 62 · max 76");
+            compare(list[0].valueText, "67 °C");
+            compare(list[1].label, "Mainboard");
+        }
+
+        function test_rows_areCheckboxesForKeyboardAndScreenReader() {
+            twoSensors(50, 40);
+            var row = rows()[0];
+            var button = row.control;
+            compare(button.Accessible.role, Accessible.CheckBox);
+            verify(button.Accessible.name.indexOf("CPU") === 0, button.Accessible.name);
+            verify(button.activeFocusOnTab);
+
+            var keys = [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter];
+            button.forceActiveFocus(Qt.TabFocusReason);
+            for (var i = 0; i < keys.length; i++) {
+                var before = row.shown;
+                keyClick(keys[i]);
+                compare(row.shown, !before, "key " + i);
+                compare(button.Accessible.checked, row.shown);
+            }
+        }
+
+        function test_click_hidesTheLineAndKeepsTheValues() {
+            hold([
+                { ts_ms: 1000, temps: ({ "cpu@4c": 50, "local_f75303@4d": 40 }) },
+                { ts_ms: 2000, temps: ({ "cpu@4c": 55, "local_f75303@4d": 41 }) }]);
+            twoSensors(55, 41);
+            var row = rows()[0];
+            waitForRendering(sensorsPage); // the rows have their places
+
+            mouseClick(row);
+            compare(row.shown, false);
+            compare(Object.keys(sensorsPage.series), [root.board]);
+            compare(row.rangeText, "min 50 · max 55");
+            compare(plasmoid.configuration.hiddenSensors, [root.apu]);
+            twoSensors(56, 42);
+            compare(sensorsPage.selectedSensors, [root.board], "the choice survives polling");
+            compare(rows()[0], row, "the same row keeps the keyboard focus");
+
+            mouseClick(row);
+            compare(plasmoid.configuration.hiddenSensors, []);
+        }
+
+        function test_choiceAndWindow_surviveARestart() {
+            plasmoid.configuration.hiddenSensors = [root.apu];
+            plasmoid.configuration.historyMinutes = 30;
+            var page = createTemporaryObject(sensorsPageComponent, root);
+            compare(page.windowSeconds, 1800);
+
+            root.thermalData = { temps: { "cpu@4c": 50, "local_f75303@4d": 40, "gpu@4d": 45 } };
+            compare(page.selectedSensors, [root.board, "gpu@4d"], "a new sensor shows");
+        }
+
+        function test_readings_writeNoConfiguration() {
+            hiddenSpy.clear();
+            twoSensors(50, 40);
+            twoSensors(51, 41);
+            hold([{ ts_ms: 1000, temps: ({ "cpu@4c": 50 }) }]);
+            compare(hiddenSpy.count, 0);
+        }
+
+        function test_windowButtons_pickAndRemember() {
+            var choice = findChild(sensorsPage, "historyWindow");
+            compare(choice.minutes, 5);
+
+            choice.picked(1);
+            compare(sensorsPage.windowSeconds, 60);
+            compare(plasmoid.configuration.historyMinutes, 1);
+            compare(choice.minutes, 1);
+        }
+
+        function test_timeAxis_startsAtTheOldestSampleUntilTheWindowIsCovered() {
+            var axis = findChild(sensorsPage, "timeAxis");
+            var now = Date.now();
+            hold([
+                { ts_ms: now - 40000, temps: ({}) }, { ts_ms: now - 30000, temps: ({}) }, { ts_ms: now, temps: ({}) }]);
+            compare(texts(axis, []), ["−40 s", "−20 s", "now"]);
+
+            hold([
+                { ts_ms: now - 298000, temps: ({}) }, { ts_ms: now - 296000, temps: ({}) }, { ts_ms: now, temps: ({}) }]);
+            compare(texts(axis, []), ["−5 min", "−2:30 min", "now"]);
+        }
+
+        function test_rpmStrip_onlyWithFanReadings() {
+            var strip = findChild(sensorsPage, "rpmChart");
+            hold([{ ts_ms: 1000, temps: ({}), rpms: [] }]);
+            verify(!strip.visible);
+
+            hold([
+                { ts_ms: 1000, temps: ({}), rpms: [2000] }, { ts_ms: 2000, temps: ({}), rpms: [3100] }]);
+            verify(strip.visible);
+            compare(strip.names, ["0"]);
+            verify(strip.filled);
+            compare(strip.minValue, 0);
+            compare(strip.maxValue, 4000);
+            compare(legends(sensorsPage, []).length, 0, "one fan needs no legend");
+        }
+
+        function test_charts_shareTheTimeAxis() {
+            hold([
+                { ts_ms: 1000, temps: ({ "cpu@4c": 50 }), rpms: [] },
+                { ts_ms: 5000, temps: ({ "cpu@4c": 52 }), rpms: [2000] },
+                { ts_ms: 9000, temps: ({ "cpu@4c": 54 }), rpms: [2100] }]);
+            var names = ["tempChart", "rpmChart"];
+            for (var i = 0; i < names.length; i++) {
+                var range = findChild(sensorsPage, names[i]).timeRange;
+                compare(range.from, 1000, names[i]);
+                compare(range.to, 9000, names[i]);
+            }
+        }
+
+        // The history may answer before the live readings, or instead of them.
+        function test_historyAlone_drawsItsSensors() {
+            hold([{ ts_ms: 1000, temps: ({ "cpu@4c": 50 }) }, { ts_ms: 2000, temps: ({ "cpu@4c": 52 }) }]);
+            compare(sensorsPage.availableSensors, [root.apu]);
+            compare(rows().length, 1);
+        }
+
+        function test_goneSensor_isOffTheAxisToo() {
+            hold([{ ts_ms: 1000, temps: ({ "cpu@4c": 50, "gpu@4d": 99 }) }, { ts_ms: 2000, temps: ({ "cpu@4c": 52 }) }]);
+            root.thermalData = { temps: { "cpu@4c": 52 } };
+            compare(Object.keys(sensorsPage.series), [root.apu]);
+        }
+
+        function legends(item, found) {
+            if (item.objectName === "fanLegend") found.push(item);
+            for (var i = 0; i < item.children.length; i++) legends(item.children[i], found);
+            return found;
+        }
+
+        function test_rpmStrip_oneLinePerFanWithLegend() {
+            root.thermalData = { temps: ({}), fans: [{ name: "Left Fan", rpm: 2000 }, { name: "Right Fan", rpm: 2100 }] };
+            hold([{ ts_ms: 1000, temps: ({}), rpms: [2000, 2100] }]);
+            var strip = findChild(sensorsPage, "rpmChart");
+
+            compare(strip.names, ["0", "1"]);
+            verify(!strip.filled);
+            verify(strip.colors[0] !== strip.colors[1]);
+            var shown = texts(sensorsPage, []);
+            verify(shown.indexOf("Left Fan") >= 0 && shown.indexOf("Right Fan") >= 0, JSON.stringify(shown));
         }
 
         function test_fetchHistory_populatesSeriesFromMockBackend() {
             if (!root.mockRunning) skip("mock backend not running; run via tests/run_unit_tests.sh");
-            sensorsPage.selectedSensors = [root.apu, root.board];
             sensorsPage.windowSeconds = 3600;
             sensorsPage.fetchHistory();
             tryVerify(function() { return Object.keys(sensorsPage.series).length > 0; }, 2000);
             verify(sensorsPage.series[root.apu].length > 0);
         }
 
-        function test_windowSlider_debouncesRapidMovesIntoOneFetch() {
+        function test_windowButtons_debounceIntoOneFetch() {
             if (!root.mockRunning) skip("mock backend not running; run via tests/run_unit_tests.sh");
             wait(50); // let the Component.onCompleted fetch land before we start counting
             var before = requestCount("ThermalHistorySince");
@@ -106,7 +286,7 @@ Item {
 
             wait(500);
             var after = requestCount("ThermalHistorySince");
-            compare(after - before, 1, "three rapid slider moves must coalesce into a single history fetch");
+            compare(after - before, 1, "three rapid clicks must coalesce into a single history fetch");
         }
 
         // The pages share one StackLayout; another tab hides this one, and
@@ -132,7 +312,6 @@ Item {
         // history is ~170 KB at 30 min, parsed in plasmashell every 2 s.
         function test_fetchHistory_asksOnlyForNewSamples() {
             if (!root.mockRunning) skip("mock backend not running; run via tests/run_unit_tests.sh");
-            sensorsPage.selectedSensors = [root.apu, root.board];
             sensorsPage.windowSeconds = 3600;
             sensorsPage.fetchHistory();
             tryVerify(function() { return sensorsPage.series[root.apu] && sensorsPage.series[root.apu].length >= 3; }, 2000);
@@ -163,12 +342,12 @@ Item {
             if (!root.mockRunning) skip("mock backend not running; run via tests/run_unit_tests.sh");
             sensorsPage.windowSeconds = 5;
             sensorsPage.scheduleFetch();
-            wait(400);
-            compare(sensorsPage.series[root.apu].length, 1, "5 s window: only the newest sample");
+            tryVerify(function() { return sensorsPage.series[root.apu] && sensorsPage.series[root.apu].length === 1; }, 5000,
+                      "5 s window: only the newest sample");
 
             sensorsPage.windowSeconds = 3600;
             sensorsPage.scheduleFetch();
-            tryVerify(function() { return sensorsPage.series[root.apu].length === 3; }, 2000,
+            tryVerify(function() { return sensorsPage.series[root.apu] && sensorsPage.series[root.apu].length === 3; }, 5000,
                       "the older samples come back");
         }
 
@@ -184,9 +363,9 @@ Item {
         function test_allDeselected_staysDeselected() {
             root.thermalData = { temps: { "cpu@4c": 55 } };
             compare(sensorsPage.selectedSensors, ["cpu@4c"], "all at first");
-            sensorsPage.samples = [{ ts_ms: Date.now(), temps: ({ "cpu@4c": 55 }) }];
+            hold([{ ts_ms: Date.now(), temps: ({ "cpu@4c": 55 }) }]);
 
-            findChild(sensorsPage, "sensorPicker").picked([]);
+            rows()[0].clicked();
             root.thermalData = { temps: { "cpu@4c": 56 } };
 
             compare(sensorsPage.selectedSensors, []);
@@ -209,7 +388,6 @@ Item {
         // not wait an hour for the clock to pass the old ones.
         function test_clockSetBack_dropsHeldFutureSamples() {
             if (!root.mockRunning) skip("mock backend not running; run via tests/run_unit_tests.sh");
-            sensorsPage.selectedSensors = [root.apu, root.board];
             sensorsPage.windowSeconds = 3600;
             fetchAndSettle(sensorsPage.scheduleFetch);
             sensorsPage.samples = [{ ts_ms: Date.now() + 3600000, temps: ({ "cpu@4c": 99 }) }];
@@ -224,7 +402,6 @@ Item {
             var added = false;
             MockBus.call("AddFutureSample", function() { added = true; });
             tryVerify(function() { return added; }, 2000);
-            sensorsPage.selectedSensors = [root.apu, root.board];
             sensorsPage.windowSeconds = 3600;
             fetchAndSettle(sensorsPage.scheduleFetch);
 

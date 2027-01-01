@@ -212,4 +212,9 @@ TestCase {
         compare(bands[0].color, "positive");
         compare(bands[1].color, "#ff0000");
     }
+
+    function test_fanColor_differsPerFanAndStyle() {
+        verify(ColorGrading.fanColor(0, true, null) !== ColorGrading.fanColor(1, true, null));
+        compare(ColorGrading.fanColor(1, true, function(i) { return "k" + i; }), "k1");
+    }
 }

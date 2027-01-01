@@ -58,6 +58,9 @@ Item {
         id: plasmoid
         property QtObject configuration: QtObject {
             property string fanCurvePresetsJson: "[]"
+            property var hiddenSensors: []
+            property int historyMinutes: 5
+            property int lastTab: 0
             property string compactDisplay: "icon"
             property bool compactShowIcon: false
             property int compactOverlayScale: 100
@@ -90,6 +93,7 @@ Item {
             root.saveError = "";
             root.cpuTemp = 55;
             plasmoid.configuration.compactOverlayBands = "";
+            plasmoid.configuration.lastTab = 0;
             root.thermalData = { temps: { "cpu@4c": 55 }, fans: [{ name: "APU Fan", rpm: 2200 }] };
             serviceConfig.json = "";
             popup = createTemporaryObject(popupComponent, root);
@@ -164,6 +168,31 @@ Item {
             compare(markers.length, 2);
             compare(markers[0].color, sensors.sensorColor("cpu@4c"));
             compare(markers[1].color, sensors.sensorColor("cpu_f75303@4d"));
+        }
+
+        function test_lastTab_isShownAgain() {
+            showTab(2);
+            compare(plasmoid.configuration.lastTab, 2);
+            compare(createTemporaryObject(popupComponent, root).currentTab, 2);
+        }
+
+        function test_lastTab_outOfRangeShowsTheFirst_data() {
+            return [{ tag: "past the end", stored: 9 }, { tag: "negative", stored: -1 }];
+        }
+
+        function test_lastTab_outOfRangeShowsTheFirst(row) {
+            plasmoid.configuration.lastTab = row.stored;
+            compare(createTemporaryObject(popupComponent, root).currentTab, 0);
+        }
+
+        // The marker on the fan curve and the box on the fan page say "CPU".
+        function test_sensorsHaveReadableNames() {
+            root.thermalData = { temps: { "cpu@4c": 55 }, fans: [] };
+            fanPage().selectedSensors = ["cpu@4c"];
+            compare(fanPage().curveLiveMarkers[0].label, "CPU");
+
+            var box = findItem(popup, function(item) { return item.text === "CPU" && item.checked !== undefined; });
+            verify(box, "the sensor's check box on the fan page");
         }
 
         function test_refusedChange_showsHintAndRealValue() {

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 15:27+0100\n"
+"POT-Creation-Date: 2027-01-01 15:32+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -462,6 +462,36 @@ msgstr ""
 msgid "What's new"
 msgstr ""
 
+msgid "Window:"
+msgstr ""
+
+msgid "%1 min"
+msgstr ""
+
+msgid "CPU"
+msgstr ""
+
+msgid "Mainboard"
+msgstr ""
+
+msgid "Near the CPU"
+msgstr ""
+
+msgid "RAM"
+msgstr ""
+
+msgid "GPU"
+msgstr ""
+
+msgid "now"
+msgstr ""
+
+msgid "−%1 s"
+msgstr ""
+
+msgid "−%1 min"
+msgstr ""
+
 msgid "Service offline"
 msgstr ""
 
@@ -570,6 +600,9 @@ msgstr ""
 msgid "Sensors:"
 msgstr ""
 
+msgid "min %1 · max %2"
+msgstr ""
+
 msgid "No sensor selected"
 msgstr ""
 
@@ -582,7 +615,10 @@ msgstr ""
 msgid "Waiting for sensor data…"
 msgstr ""
 
-msgid "Window:"
+msgid "Fan speed (RPM)"
+msgstr ""
+
+msgid "Fan speed chart"
 msgstr ""
 
 msgid "no reply from the service"

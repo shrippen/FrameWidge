@@ -43,6 +43,17 @@ function sensorColor(name, names, dark, kanteColor) {
     return hslToHex((FIRST_HUE + i * GOLDEN_ANGLE) % 360, 65, dark ? 68 : 40);
 }
 
+// Color of a fan's speed line: as sensorColor, but starting at green, apart
+// from the first sensors.
+var FIRST_FAN_HUE = 125;
+
+function fanColor(index, dark, kanteColor) {
+    if (kanteColor) {
+        return kanteColor(index);
+    }
+    return hslToHex((FIRST_FAN_HUE + index * GOLDEN_ANGLE) % 360, 45, dark ? 62 : 36);
+}
+
 // --- Configurable value bands: tray text, and for temperatures the dots too ---
 //
 // Each display mode (temp/rpm/soc) maps to an ordered list of bands

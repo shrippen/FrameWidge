@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 15:27+0100\n"
+"POT-Creation-Date: 2027-01-01 15:31+0100\n"
 "Language-Team: German\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -481,6 +481,36 @@ msgstr "FrameWidge %1 ist verfügbar."
 msgid "What's new"
 msgstr "Neuerungen"
 
+msgid "Window:"
+msgstr "Zeitraum:"
+
+msgid "%1 min"
+msgstr "%1 min"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "Mainboard"
+msgstr "Mainboard"
+
+msgid "Near the CPU"
+msgstr "Neben der CPU"
+
+msgid "RAM"
+msgstr "RAM"
+
+msgid "GPU"
+msgstr "GPU"
+
+msgid "now"
+msgstr "jetzt"
+
+msgid "−%1 s"
+msgstr "−%1 s"
+
+msgid "−%1 min"
+msgstr "−%1 min"
+
 msgid "Service offline"
 msgstr "Dienst offline"
 
@@ -606,6 +636,9 @@ msgstr ""
 msgid "Sensors:"
 msgstr "Sensoren:"
 
+msgid "min %1 · max %2"
+msgstr "min %1 · max %2"
+
 msgid "No sensor selected"
 msgstr "Kein Sensor gewählt"
 
@@ -618,8 +651,11 @@ msgstr "Temperaturverlauf der Sensoren. Zuletzt: %1"
 msgid "Waiting for sensor data…"
 msgstr "Warte auf Sensordaten …"
 
-msgid "Window:"
-msgstr "Zeitraum:"
+msgid "Fan speed (RPM)"
+msgstr "Drehzahl (U/min)"
+
+msgid "Fan speed chart"
+msgstr "Drehzahlverlauf"
 
 msgid "no reply from the service"
 msgstr "keine Antwort vom Dienst"
@@ -633,6 +669,9 @@ msgid ""
 msgstr ""
 "Die CPU ist seit %2 Sekunden über %1 °C, jetzt %3 °C. Prüfe die Lüfterkurve "
 "und die Lüftungsschlitze."
+
+#~ msgid "Save as…"
+#~ msgstr "Speichern unter …"
 
 #~ msgid "Load"
 #~ msgstr "Laden"

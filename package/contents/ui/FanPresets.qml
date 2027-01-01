@@ -115,6 +115,8 @@ ColumnLayout {
             KanteFieldSkin { control: parent }
             id: presetCombo
             objectName: "presetCombo"
+            // Choosing loads: scrolling the page across it must not.
+            wheelEnabled: false
             Layout.fillWidth: true
             // Long names elide instead of widening the page.
             Layout.preferredWidth: Kirigami.Units.gridUnit * 8
@@ -191,10 +193,11 @@ ColumnLayout {
     }
 
     PlasmaComponents.Label {
+        objectName: "activityLine"
         Layout.leftMargin: Kirigami.Units.smallSpacing
         Layout.fillWidth: true
         elide: Text.ElideRight
-        visible: fanPresets.currentActivityId.length > 0
+        visible: fanPresets.currentActivityId.length > 0 && fanPresets.activities.length > 1
         text: i18n("Current activity: %1", fanPresets.activityNameFor(fanPresets.currentActivityId) || i18n("(unnamed)"))
         opacity: 0.6
         font.pointSize: Kirigami.Theme.smallFont.pointSize
