@@ -19,6 +19,12 @@ Item {
     property real cpuTemp: 42
     property int fanRpm: 2000
     property int visualStyle: 0
+    property QtObject activityPresets: QtObject {
+        property var activities: []
+        property string currentActivityId: ""
+        signal switched(int index, var patch)
+    }
+
     property var savedPatches: []
 
     function saveConfig(patch, callback) {

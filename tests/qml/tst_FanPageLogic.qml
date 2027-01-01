@@ -22,6 +22,12 @@ Item {
     property int loads: 0
     function loadConfig() { loads++; }
 
+    property QtObject activityPresets: QtObject {
+        property var activities: []
+        property string currentActivityId: ""
+        signal switched(int index, var patch)
+    }
+
     property var savedPatches: []
 
     // Plasma injects i18n(); real label texts give the layout real widths.
@@ -162,12 +168,23 @@ Item {
             verify(markers[0].color !== markers[1].color, "different sensors must get different marker colors");
         }
 
-        function test_curveLiveMarkers_fallsBackToGenericCpuWhenNoneSelected() {
+        // As the service picks (sensors.rs, hottest): none chosen, the hottest of all.
+        function test_curveLiveMarkers_noneSelectedShowsHottest() {
+            root.thermalData = { temps: { "cpu@4c": 47, ssd: 61 } };
             fanPage.selectedSensors = [];
-            root.cpuTemp = 47;
             var markers = fanPage.curveLiveMarkers;
             compare(markers.length, 1);
-            compare(markers[0].temp, 47);
+            compare(markers[0].label, "ssd");
+            compare(markers[0].temp, 61);
+            verify(markers[0].color !== "", "the sensor's own color");
+        }
+
+        function test_curveLiveMarkers_chosenOnesGoneShowsHottest() {
+            root.thermalData = { temps: { "cpu@4c": 47, ssd: 61 } };
+            fanPage.selectedSensors = ["renamed"];
+            var markers = fanPage.curveLiveMarkers;
+            compare(markers.length, 1);
+            compare(markers[0].label, "ssd");
         }
 
         // --- Separate down rate ---
@@ -190,12 +207,6 @@ Item {
         }
 
         // --- Presets ---
-        // The real org.kde.activities model is exercised live (see DESIGN.md
-        // for how its id/name/current roles were verified against
-        // org.kde.ActivityManager's D-Bus API); these tests drive the pure
-        // logic directly via currentActivityId/availableActivities, which
-        // FanPage's onCurrentActivityIdChanged handler reacts to the same way
-        // regardless of what set them.
 
         function test_saveCurrentAsPreset_storesActivityMapping() {
             fanPage.curvePoints = [[30, 0], [70, 100]];
@@ -258,30 +269,16 @@ Item {
             compare(fanPage.fanMode, "curve", "loading a curve preset only means something in curve mode");
         }
 
-        function test_activityChange_autoAppliesMatchingPreset() {
-            fanPage.curvePoints = [[20, 0], [80, 100]];
+        // ActivityPresets switched: the page shows which preset runs.
+        function test_activitySwitch_selectsThePreset() {
             fanPage.saveCurrentAsPreset("Gaming", "activity-123");
-            fanPage.fanMode = "disabled";
-            root.savedPatches = [];
-
-            fanPage.currentActivityId = "activity-123";
-
-            compare(fanPage.fanMode, "curve");
-            compare(fanPage.curvePoints, [[20, 0], [80, 100]]);
+            fanPage.selectedPresetIndex = -1;
+            root.activityPresets.switched(0, {});
             compare(fanPage.selectedPresetIndex, 0);
         }
 
-        function test_activityChange_ignoresWhenNoPresetMatches() {
-            fanPage.saveCurrentAsPreset("Gaming", "activity-123");
-            fanPage.fanMode = "disabled";
-
-            fanPage.currentActivityId = "some-other-activity";
-
-            compare(fanPage.fanMode, "disabled", "an unmapped activity must not touch the current fan mode");
-        }
-
         function test_activityNameFor_looksUpAvailableActivities() {
-            fanPage.availableActivities = [{ id: "a1", name: "Gaming" }, { id: "a2", name: "Work" }];
+            root.activityPresets.activities = [{ id: "a1", name: "Gaming" }, { id: "a2", name: "Work" }];
             compare(fanPage.activityNameFor("a2"), "Work");
             compare(fanPage.activityNameFor("missing"), "");
         }

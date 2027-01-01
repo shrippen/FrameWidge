@@ -63,7 +63,7 @@ A failed write is repeated: by the running service after 20 s, three times, then
 
 ## Polling
 
-Polling only runs while the popup is open; background polling (live tray overlay with the popup closed) is opt-in via the `debugBackgroundPolling` setting on the System Info KCM page, and runs while the heat warning is on (`tempAlert`, every 10 s at most). framework-control logged every HTTP request to the journal, which was the reason for the opt-in; framewidged logs no calls, so this default can be revisited.
+While the popup is open, the widget polls every `pollIntervalMs`. Closed, it polls every fifth interval (10 s by default) so the tray value stays current; `debugBackgroundPolling` (General page, on by default, name kept from 1.4.1) turns that off. The heat warning (`tempAlert`) polls every 10 s at most even then. The service logs no calls, so polling leaves the journal alone.
 
 ---
 
@@ -113,7 +113,7 @@ The System Info KCM page is fully self-contained: it fetches its own data direct
 
 Saved fan curve presets (`fan.presets`: name, curve, Activity id, power source) are stored by the service. A preset tagged with a power source (`ac` or `battery`) is applied by the service itself when the laptop is plugged in or unplugged, also with the widget closed; it reacts to the change only, so a curve chosen by hand stays until the next plug event. One preset per power source. Up to 1.2 the presets lived in the widget's KConfig (`fanCurvePresetsJson`); `FanPage` moves them into the service once.
 
-A preset can optionally be tagged with a Plasma Activity id, in which case `FanPage` switches to it automatically when that Activity becomes current. This uses `org.kde.activities`' `ActivityModel`, tracked via an `Instantiator` (`id`/`name`/`current` roles) rather than any polling — verified empirically against `org.kde.ActivityManager`'s D-Bus API (`busctl --user call org.kde.ActivityManager /ActivityManager/Activities org.kde.ActivityManager.Activities CurrentActivity`) before shipping, since no documentation for this specific QML API surface was found. Auto-activation by *running program* was considered and explicitly rejected: a pure-QML plasmoid has no sanctioned way to enumerate processes without a native helper (which "No C++ / CMake build step" above rules out); the service could do it, but this was not requested.
+A preset can optionally be tagged with a Plasma Activity id. `ActivityPresets.qml`, created by `main.qml`, loads it when that Activity becomes current, also with the popup never opened: it saves `fan.mode: curve` and the preset's `fan.curve`, other settings stay. Only a change switches; the first Activity reported (login, restart of Plasma) does not, so settings made by hand stay. A change before the service's settings are read is caught up once they are. This uses `org.kde.activities`' `ActivityModel`, tracked via an `Instantiator` (`id`/`name`/`current` roles) rather than any polling — verified empirically against `org.kde.ActivityManager`'s D-Bus API (`busctl --user call org.kde.ActivityManager /ActivityManager/Activities org.kde.ActivityManager.Activities CurrentActivity`) before shipping, since no documentation for this specific QML API surface was found. Auto-activation by *running program* was considered and explicitly rejected: a pure-QML plasmoid has no sanctioned way to enumerate processes without a native helper (which "No C++ / CMake build step" above rules out); the service could do it, but this was not requested.
 
 ### Offline hint
 
