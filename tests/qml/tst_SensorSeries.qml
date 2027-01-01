@@ -27,6 +27,13 @@ TestCase {
         compare(out.values[1], [30]);
     }
 
+    function test_align_runsOverAGivenTimeline() {
+        // The fan failed to read at first: its line must not stretch over the whole axis.
+        var out = SensorSeries.align({ "0": [[3000, 2100]] }, ["0"], [1000, 2000, 3000]);
+        compare(out.times, [1000, 2000, 3000]);
+        compare(out.values[0].length, 3);
+    }
+
     function test_align_emptyHistory() {
         var out = SensorSeries.align({}, ["CPU"]);
         compare(out.times, []);

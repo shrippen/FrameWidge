@@ -14,6 +14,7 @@ Item {
     id: chart
 
     property var series: ({})  // { name: [[ts_ms, value], ...] }
+    property var times: []     // timestamps of the time axis, rising; lines may start later
     property var names: []     // fixed order; the index picks the color
     property var colors: []    // System style, per name
     property var labels: ({})  // name -> shown name, in the read-out
@@ -28,7 +29,12 @@ Item {
     readonly property real plotLeft: KanteStyle.active ? kante.padLeft + kante.mark / 2 : canvas.padLeft
     readonly property real plotRight: KanteStyle.active ? kante.mark / 2 : canvas.padRight
 
-    readonly property var aligned: SensorSeries.align(series, names)
+    readonly property var aligned: SensorSeries.align(series, names, times)
+    // What the width stands for, null without data.
+    readonly property var timeRange: {
+        var all = aligned.times;
+        return all.length > 0 ? { from: all[0], to: Math.max(all[all.length - 1], all[0] + 1) } : null;
+    }
 
     KanteLineChart {
         id: kante
@@ -59,19 +65,6 @@ Item {
         // Set by the MouseArea below; -1 means "not hovering".
         property real hoverX: -1
         property var hoverEntries: [] // [{ name, value, color }]
-
-        // Time range of all lines, null without data.
-        function range() {
-            var from = Infinity, to = -Infinity;
-            for (var name in chart.series) {
-                var points = chart.series[name];
-                if (points.length === 0) continue;
-                from = Math.min(from, points[0][0]);
-                to = Math.max(to, points[points.length - 1][0]);
-            }
-            if (from === Infinity) return null;
-            return { from: from, to: Math.max(to, from + 1) };
-        }
 
         function xPx(t, r) { return padLeft + (t - r.from) / (r.to - r.from) * (width - padLeft - padRight); }
         function yPx(v) { return padTop + (1 - (v - chart.minValue) / (chart.maxValue - chart.minValue)) * (height - padTop - padBottom); }
@@ -118,13 +111,17 @@ Item {
 
         // Crosshair and the nearest point of each line.
         function drawHover(ctx, r) {
-            if (hoverX < padLeft || hoverX > width - padRight) return [];
+            if (hoverX < padLeft || hoverX > width - padRight) {
+                return [];
+            }
 
             var time = r.from + (hoverX - padLeft) / (width - padLeft - padRight) * (r.to - r.from);
             var entries = [];
             for (var i = 0; i < chart.names.length; i++) {
                 var points = chart.series[chart.names[i]];
-                if (!points || points.length === 0) continue;
+                if (!points || points.length === 0) {
+                    continue;
+                }
                 var point = SensorSeries.nearest(points, time);
                 entries.push({ name: chart.names[i], value: point[1], color: chart.colors[i] });
 
@@ -148,8 +145,8 @@ Item {
         onPaint: {
             var ctx = getContext("2d");
             ctx.clearRect(0, 0, width, height);
-            var r = range();
-            if (!r) {
+            var r = chart.timeRange;
+            if (!r || Object.keys(chart.series).length === 0) {
                 hoverEntries = [];
                 return;
             }
@@ -157,7 +154,9 @@ Item {
             drawGrid(ctx);
             for (var i = 0; i < chart.names.length; i++) {
                 var points = chart.series[chart.names[i]];
-                if (points && points.length > 0) drawLine(ctx, points, chart.colors[i], r);
+                if (points && points.length > 0) {
+                    drawLine(ctx, points, chart.colors[i], r);
+                }
             }
             hoverEntries = drawHover(ctx, r);
         }

@@ -152,7 +152,11 @@ ColumnLayout {
                 currentIndex = UiMemory.tab(plasmoid.configuration.lastTab, count);
                 restored = true;
             }
-            onCurrentIndexChanged: if (restored) plasmoid.configuration.lastTab = currentIndex
+            onCurrentIndexChanged: {
+                if (restored) {
+                    plasmoid.configuration.lastTab = currentIndex;
+                }
+            }
 
             QQC2.TabButton {
                 text: i18n("Sensors")

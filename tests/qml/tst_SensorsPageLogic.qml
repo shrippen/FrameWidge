@@ -132,17 +132,18 @@ Item {
         function test_rows_areCheckboxesForKeyboardAndScreenReader() {
             twoSensors(50, 40);
             var row = rows()[0];
-            compare(row.Accessible.role, Accessible.CheckBox);
-            verify(row.Accessible.name.indexOf("CPU") === 0, row.Accessible.name);
-            verify(row.activeFocusOnTab);
+            var button = row.control;
+            compare(button.Accessible.role, Accessible.CheckBox);
+            verify(button.Accessible.name.indexOf("CPU") === 0, button.Accessible.name);
+            verify(button.activeFocusOnTab);
 
             var keys = [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter];
-            row.forceActiveFocus(Qt.TabFocusReason);
+            button.forceActiveFocus(Qt.TabFocusReason);
             for (var i = 0; i < keys.length; i++) {
                 var before = row.shown;
                 keyClick(keys[i]);
                 compare(row.shown, !before, "key " + i);
-                compare(row.Accessible.checked, row.shown);
+                compare(button.Accessible.checked, row.shown);
             }
         }
 
@@ -220,6 +221,19 @@ Item {
             compare(strip.minValue, 0);
             compare(strip.maxValue, 4000);
             compare(legends(sensorsPage, []).length, 0, "one fan needs no legend");
+        }
+
+        function test_charts_shareTheTimeAxis() {
+            hold([
+                { ts_ms: 1000, temps: ({ "cpu@4c": 50 }), rpms: [] },
+                { ts_ms: 5000, temps: ({ "cpu@4c": 52 }), rpms: [2000] },
+                { ts_ms: 9000, temps: ({ "cpu@4c": 54 }), rpms: [2100] }]);
+            var names = ["tempChart", "rpmChart"];
+            for (var i = 0; i < names.length; i++) {
+                var range = findChild(sensorsPage, names[i]).timeRange;
+                compare(range.from, 1000, names[i]);
+                compare(range.to, 9000, names[i]);
+            }
         }
 
         function legends(item, found) {
@@ -315,12 +329,12 @@ Item {
             if (!root.mockRunning) skip("mock backend not running; run via tests/run_unit_tests.sh");
             sensorsPage.windowSeconds = 5;
             sensorsPage.scheduleFetch();
-            wait(400);
-            compare(sensorsPage.series[root.apu].length, 1, "5 s window: only the newest sample");
+            tryVerify(function() { return sensorsPage.series[root.apu] && sensorsPage.series[root.apu].length === 1; }, 5000,
+                      "5 s window: only the newest sample");
 
             sensorsPage.windowSeconds = 3600;
             sensorsPage.scheduleFetch();
-            tryVerify(function() { return sensorsPage.series[root.apu].length === 3; }, 2000,
+            tryVerify(function() { return sensorsPage.series[root.apu] && sensorsPage.series[root.apu].length === 3; }, 5000,
                       "the older samples come back");
         }
 

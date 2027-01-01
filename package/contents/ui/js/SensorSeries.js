@@ -9,18 +9,9 @@
 // timestamp keeps its last value (its first one before it starts). A sensor
 // without any data (e.g. deselected) gets an empty list, so it draws nothing
 // but the other lines keep their colors.
-function align(series, names) {
-    var seen = {};
-    var times = [];
-    for (var n = 0; n < names.length; n++) {
-        var pts = series[names[n]] || [];
-        for (var p = 0; p < pts.length; p++) {
-            if (seen[pts[p][0]]) continue;
-            seen[pts[p][0]] = true;
-            times.push(pts[p][0]);
-        }
-    }
-    times.sort(function(a, b) { return a - b; });
+// timeline: all timestamps, if the lines may not cover them (optional).
+function align(series, names, timeline) {
+    var times = timeline && timeline.length > 0 ? timeline : timesOf(series, names);
 
     var values = [];
     for (var i = 0; i < names.length; i++) {
@@ -39,6 +30,23 @@ function align(series, names) {
         values.push(line);
     }
     return { values: values, times: times };
+}
+
+// Every timestamp of the lines once, rising.
+function timesOf(series, names) {
+    var seen = {};
+    var times = [];
+    for (var n = 0; n < names.length; n++) {
+        var pts = series[names[n]] || [];
+        for (var p = 0; p < pts.length; p++) {
+            if (seen[pts[p][0]]) {
+                continue;
+            }
+            seen[pts[p][0]] = true;
+            times.push(pts[p][0]);
+        }
+    }
+    return times.sort(function(a, b) { return a - b; });
 }
 
 // Scale of the temperature axis: starts at a whole ten and spans a multiple

@@ -232,6 +232,13 @@ Item {
             var rows = findAll(page, function(item) { return item.objectName === "sensorRow"; }, []);
             compare(rows.length, 2);
             compare(rows[1].dotColor, KanteStyle.dataColor(1));
+
+            var kante = rows[0].control;
+            verify(kante.density !== undefined, "Kante's own list row");
+            compare(kante.Accessible.role, Accessible.CheckBox);
+            waitForRendering(page);
+            mouseClick(kante);
+            verify(rows[0].shown, "CPU was hidden");
         }
 
         function test_windowChoiceFollowsTheStyle() {

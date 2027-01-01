@@ -37,6 +37,7 @@ ColumnLayout {
 
     readonly property var series: SensorSeries.tempSeries(samples, hiddenSensors)
     readonly property var speeds: SensorSeries.rpmSeries(samples)
+    readonly property var sampleTimes: samples.map(function(s) { return s.ts_ms; })
     readonly property var fanKeys: Object.keys(speeds)
     readonly property var timeSpan: SensorSeries.timeSpan(samples, windowSeconds * 1000)
 
@@ -48,8 +49,12 @@ ColumnLayout {
     // Text for screen readers: the drawn lines carry no information for them.
     readonly property string chartSummary: {
         var keys = Object.keys(series);
-        if (noneSelected) return i18n("No sensor selected");
-        if (keys.length === 0) return i18n("Sensor temperature chart, no data yet");
+        if (noneSelected) {
+            return i18n("No sensor selected");
+        }
+        if (keys.length === 0) {
+            return i18n("Sensor temperature chart, no data yet");
+        }
         var parts = [];
         for (var i = 0; i < keys.length; i++) {
             var pts = series[keys[i]];
@@ -116,7 +121,9 @@ ColumnLayout {
     // Sensors and fans of the shared thermal poll. Assigned only on a change:
     // a new list rebuilds the rows and drops their keyboard focus.
     function seedSensors(data) {
-        if (!data || !data.temps) return;
+        if (!data || !data.temps) {
+            return;
+        }
         var sensors = Object.keys(data.temps);
         if (JSON.stringify(sensors) !== JSON.stringify(availableSensors)) {
             availableSensors = sensors;
@@ -188,6 +195,7 @@ ColumnLayout {
             readonly property var axis: KanteStyle.active
                 ? SensorSeries.scale(aligned.values) : SensorSeries.ticks(sensorsPage.series)
             series: sensorsPage.series
+            times: sensorsPage.sampleTimes
             names: sensorsPage.availableSensors
             colors: sensorsPage.availableSensors.map(sensorsPage.sensorColor)
             labels: sensorsPage.sensorLabels
@@ -243,15 +251,24 @@ ColumnLayout {
                     objectName: "fanLegend"
                     required property string modelData
                     spacing: Kirigami.Units.smallSpacing / 2
+
+                    KanteChip {
+                        visible: KanteStyle.active
+                        interactive: false
+                        text: sensorsPage.fanLabel(parent.modelData)
+                        chipColor: sensorsPage.fanColor(Number(parent.modelData))
+                    }
                     Rectangle {
+                        visible: !KanteStyle.active
                         width: Kirigami.Units.gridUnit / 2
                         height: width
                         anchors.verticalCenter: parent.verticalCenter
-                        radius: KanteStyle.active ? 0 : width / 2
+                        radius: width / 2
                         color: sensorsPage.fanColor(Number(parent.modelData))
                         Accessible.ignored: true // decorative; the label names the fan
                     }
                     PlasmaComponents.Label {
+                        visible: !KanteStyle.active
                         text: sensorsPage.fanLabel(parent.modelData)
                         font.pointSize: Kirigami.Theme.smallFont.pointSize
                     }
@@ -266,6 +283,7 @@ ColumnLayout {
             Layout.preferredHeight: Kirigami.Units.gridUnit * (KanteStyle.active ? 5 : 3)
             z: 1
             series: sensorsPage.speeds
+            times: sensorsPage.sampleTimes
             names: sensorsPage.fanKeys
             colors: sensorsPage.fanKeys.map(function(key) { return sensorsPage.fanColor(Number(key)); })
             labels: {

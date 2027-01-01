@@ -48,7 +48,9 @@ function sensorColor(name, names, dark, kanteColor) {
 var FIRST_FAN_HUE = 125;
 
 function fanColor(index, dark, kanteColor) {
-    if (kanteColor) return kanteColor(index);
+    if (kanteColor) {
+        return kanteColor(index);
+    }
     return hslToHex((FIRST_FAN_HUE + index * GOLDEN_ANGLE) % 360, 45, dark ? 62 : 36);
 }
 
