@@ -57,7 +57,8 @@ def thermal():
 
 def history():
     now = time.time()
-    return [{"ts_ms": int((now - s) * 1000), "temps": temps(now - s)} for s in range(HW["history_min"] * 60, -1, -10)]
+    return [{"ts_ms": int((now - s) * 1000), "temps": temps(now - s), "rpms": [fan_rpm(now - s)]}
+            for s in range(HW["history_min"] * 60, -1, -10)]
 
 
 mock.INITIAL_CONFIG["fan"]["mode"] = "curve"

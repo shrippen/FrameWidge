@@ -49,6 +49,8 @@ Item {
         id: plasmoid
         property QtObject configuration: QtObject {
             property string fanCurvePresetsJson: "[]"
+            property var hiddenSensors: []
+            property int historyMinutes: 5
         }
     }
 
@@ -196,8 +198,8 @@ Item {
         function seededSensorsPage() {
             var page = createTemporaryObject(sensorsPageComponent, root);
             page.availableSensors = ["CPU", "GPU"];
-            page.selectedSensors = ["GPU"];
-            page.series = { GPU: [[1000, 41], [2000, 57]] };
+            page.hiddenSensors = ["CPU"];
+            page.samples = [{ ts_ms: 1000, temps: ({ CPU: 40, GPU: 41 }) }, { ts_ms: 2000, temps: ({ CPU: 40, GPU: 57 }) }];
             return page;
         }
 
@@ -224,13 +226,24 @@ Item {
             compare(chart.labels.length, 2);
         }
 
-        function test_sensorLegendChipUsesTheLineColor() {
+        function test_sensorRowsUseTheLineColor() {
             root.visualStyle = 1;
             var page = seededSensorsPage();
-            var chips = findAll(page, isChip, []).filter(function(c) { return c.visible; });
-            compare(chips.length, 1);
-            compare(chips[0].text, "GPU");
-            compare(chips[0].chipColor, KanteStyle.dataColor(1));
+            var rows = findAll(page, function(item) { return item.objectName === "sensorRow"; }, []);
+            compare(rows.length, 2);
+            compare(rows[1].dotColor, KanteStyle.dataColor(1));
+        }
+
+        function test_windowChoiceFollowsTheStyle() {
+            var page = seededSensorsPage();
+            var segmented = find(page, function(item) { return item.currentIndex !== undefined && item.tooltips !== undefined; });
+            verify(!segmented.visible);
+
+            root.visualStyle = 1;
+            verify(segmented.visible);
+            compare(segmented.currentIndex, 1);
+            segmented.select(2);
+            compare(page.windowSeconds, 1800);
         }
 
         // --- Band editor ---

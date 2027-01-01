@@ -1,27 +1,29 @@
 import QtQuick
-import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.plasma.components as PlasmaComponents
-import org.kde.plasma.extras as PlasmaExtras
 import org.kde.kirigami as Kirigami
 
 import "Kante"
-import "KantePlasma"
 
 import "js/Api.js" as Api
 import "js/ColorGrading.js" as ColorGrading
+import "js/SensorNames.js" as SensorNames
 import "js/SensorSeries.js" as SensorSeries
+import "js/UiMemory.js" as UiMemory
 
+// Top to bottom: temperature chart, fan speeds on the same time axis, the
+// sensors as a list that also switches their lines, the time window.
 ColumnLayout {
     id: sensorsPage
     spacing: Kirigami.Units.smallSpacing
 
     property var availableSensors: []
-    property var selectedSensors: []
-    // Until the user picks, all sensors are shown; afterwards an empty choice stays empty.
-    property bool sensorsPicked: false
-    readonly property bool noneSelected: sensorsPicked && selectedSensors.length === 0
-    property var series: ({})
+    property var fanNames: []
+    // Raw names the user switched off; kept across restarts. New sensors show.
+    property var hiddenSensors: UiMemory.list(plasmoid.configuration.hiddenSensors)
+    readonly property var selectedSensors: availableSensors.filter(function(name) { return hiddenSensors.indexOf(name) < 0; })
+    readonly property bool noneSelected: availableSensors.length > 0 && selectedSensors.length === 0
+    readonly property var sensorLabels: SensorNames.labels(availableSensors, translate)
     // The window's samples as the service sent them, oldest first. A fetch
     // asks only for newer ones: the whole history is ~170 KB at 30 min.
     property var samples: []
@@ -30,8 +32,13 @@ ColumnLayout {
     // A sample further ahead than this is from before the clock was set back
     // (dual boot with the RTC in local time, then NTP).
     readonly property int clockSlackMs: 5000
-    property int windowSeconds: 300
+    property int windowSeconds: UiMemory.minutes(plasmoid.configuration.historyMinutes) * 60
     property int telemetryPollMs: 0 // the service's; 0 until it answers
+
+    readonly property var series: SensorSeries.tempSeries(samples, hiddenSensors)
+    readonly property var speeds: SensorSeries.rpmSeries(samples)
+    readonly property var fanKeys: Object.keys(speeds)
+    readonly property var timeSpan: SensorSeries.timeSpan(samples, windowSeconds * 1000)
 
     // Relative luminance of the theme background, used to tune sensor line
     // colors for contrast (see ColorGrading.sensorColor) instead of relying
@@ -46,23 +53,29 @@ ColumnLayout {
         var parts = [];
         for (var i = 0; i < keys.length; i++) {
             var pts = series[keys[i]];
-            if (pts.length === 0) continue;
-            parts.push(keys[i] + ": " + pts[pts.length - 1][1].toFixed(1) + "°C");
+            parts.push((sensorLabels[keys[i]] || keys[i]) + ": " + pts[pts.length - 1][1].toFixed(1) + "°C");
         }
         return i18n("Sensor temperature chart. Latest: %1", parts.join(", "));
     }
 
-    // History for KanteLineChart (Kante styles); the Canvas draws `series` itself.
-    readonly property var kanteData: SensorSeries.align(series, availableSensors)
-    readonly property var kanteScale: SensorSeries.scale(kanteData.values)
-    readonly property var kanteLabels: kanteData.times.map(function(ts) { return Qt.formatTime(new Date(ts), "hh:mm:ss"); })
+    function translate(text, arg) { return arg === undefined ? i18n(text) : i18n(text, arg); }
+
+    function sensorColor(name) {
+        return ColorGrading.sensorColor(name, availableSensors, darkTheme, KanteStyle.active ? KanteStyle.dataColor : null);
+    }
+
+    function fanColor(index) {
+        return ColorGrading.fanColor(index, darkTheme, KanteStyle.active ? KanteStyle.dataColor : null);
+    }
+
+    function fanLabel(key) { return fanNames[key] || i18n("Fan %1", Number(key) + 1); }
 
     Component.onCompleted: {
         seedTelemetryConfig(root.configData);
+        seedSensors(root.thermalData);
         fetchHistory();
     }
 
-    onDarkThemeChanged: sensorChart.requestPaint()
     // Back on this tab: the chart missed the fetches while hidden.
     onVisibleChanged: if (visible && root.expanded) fetchHistory()
 
@@ -70,13 +83,7 @@ ColumnLayout {
         target: root
         function onConfigDataChanged() { seedTelemetryConfig(root.configData); }
         function onExpandedChanged() { if (root.expanded && sensorsPage.visible) fetchHistory(); }
-        function onThermalDataChanged() {
-            if (!root.thermalData || !root.thermalData.temps) return;
-            availableSensors = Object.keys(root.thermalData.temps);
-            if (!sensorsPicked && selectedSensors.length === 0) {
-                selectedSensors = availableSensors.slice();
-            }
-        }
+        function onThermalDataChanged() { seedSensors(root.thermalData); }
     }
 
     Timer {
@@ -93,7 +100,7 @@ ColumnLayout {
         onTriggered: fetchHistory()
     }
 
-    // Debounces the window-size slider so dragging doesn't fire a fetch per pixel
+    // Debounces quick clicks through the window buttons.
     Timer {
         id: fetchDebounce
         interval: 250
@@ -105,6 +112,17 @@ ColumnLayout {
         }
     }
     function scheduleFetch() { fetchDebounce.restart(); }
+
+    // Sensors and fans of the shared thermal poll. Assigned only on a change:
+    // a new list rebuilds the rows and drops their keyboard focus.
+    function seedSensors(data) {
+        if (!data || !data.temps) return;
+        var sensors = Object.keys(data.temps);
+        if (JSON.stringify(sensors) !== JSON.stringify(availableSensors)) {
+            availableSensors = sensors;
+        }
+        fanNames = (data.fans || []).map(function(fan) { return fan.name; });
+    }
 
     function seedTelemetryConfig(data) {
         if (!data || !data.telemetry) return;
@@ -140,262 +158,50 @@ ColumnLayout {
                 newest = data[i].ts_ms;
             }
             samples = kept;
-            buildSeries();
         });
     }
 
-    // `series` from `samples`: one line per selected sensor.
-    function buildSeries() {
-        var ser = {};
-        var showAll = !sensorsPicked && selectedSensors.length === 0; // no thermal data yet
-        for (var i = 0; i < samples.length; i++) {
-            var s = samples[i];
-            var temps = s.temps || {};
-            var keys = Object.keys(temps);
-            for (var j = 0; j < keys.length; j++) {
-                var name = keys[j];
-                if (!showAll && selectedSensors.indexOf(name) < 0) continue;
-                if (!ser[name]) ser[name] = [];
-                ser[name].push([s.ts_ms, temps[name]]);
-            }
-        }
-        series = ser;
-        sensorChart.requestPaint();
+    // Only a click writes the configuration, never a reading.
+    function toggleSensor(name) {
+        hiddenSensors = UiMemory.toggle(hiddenSensors, name);
+        plasmoid.configuration.hiddenSensors = hiddenSensors;
     }
 
-    // --- Legend ---
-    Flow {
-        Layout.fillWidth: true
-        Layout.margins: Kirigami.Units.smallSpacing
-        spacing: Kirigami.Units.smallSpacing
-
-        Repeater {
-            model: selectedSensors
-            KanteChip {
-                required property var modelData
-                visible: KanteStyle.active
-                text: modelData
-                chipColor: sensorColor(modelData)
-            }
-        }
-
-        Repeater {
-            model: selectedSensors
-            RowLayout {
-                visible: !KanteStyle.active
-                spacing: 2
-                Rectangle {
-                    width: 10; height: 10; radius: 5
-                    color: sensorColor(modelData)
-                    Accessible.ignored: true // decorative; the label next to it names the sensor
-                }
-                PlasmaComponents.Label {
-                    text: modelData
-                    font.pointSize: Kirigami.Theme.smallFont.pointSize
-                }
-            }
-        }
+    function pickWindow(minutes) {
+        plasmoid.configuration.historyMinutes = minutes;
+        windowSeconds = minutes * 60;
+        scheduleFetch();
     }
 
-    // --- Chart ---
+    // --- Temperatures ---
     Item {
         Layout.fillWidth: true
-        Layout.preferredHeight: Kirigami.Units.gridUnit * 11
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 10
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 7
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 6
+        z: 1
 
-        readonly property bool hasData: Object.keys(series).length > 0
-
-        KanteLineChart {
+        HistoryChart {
+            id: tempChart
+            objectName: "tempChart"
             anchors.fill: parent
-            visible: KanteStyle.active
-            series: sensorsPage.kanteData.values
-            labels: sensorsPage.kanteLabels
-            minValue: sensorsPage.kanteScale.min
-            maxValue: sensorsPage.kanteScale.max
-            unit: "°"
-            axis: true
-            Accessible.role: Accessible.Graphic
-            Accessible.name: sensorsPage.chartSummary
-        }
-
-        Canvas {
-            id: sensorChart
-            anchors.fill: parent
-            visible: !KanteStyle.active
-
-            // The drawn lines carry no information for screen reader users,
-            // so summarize the latest reading per sensor as text instead.
-            Accessible.role: Accessible.Graphic
-            Accessible.name: sensorsPage.chartSummary
-
-            readonly property int padLeft: 36
-            readonly property int padRight: 12
-            readonly property int padTop: 12
-            readonly property int padBottom: 22
-
-            // Set by the MouseArea below; -1 means "not hovering".
-            property real hoverX: -1
-            property var hoverInfo: null // { time, entries: [{name, value, color}] }
-
-            function xPx(t, tMin, tMax, w) { return padLeft + ((t - tMin) / (tMax - tMin)) * w; }
-            function yPx(v, h, yMin, yMax) { return padTop + (1 - (v - yMin) / (yMax - yMin)) * h; }
-
-            // Rounds a raw gridline step up to a "nice" 1/2/5 * 10^n value,
-            // the way most charting libraries pick axis ticks.
-            function niceStep(rawStep) {
-                if (rawStep <= 0) return 1;
-                var magnitude = Math.pow(10, Math.floor(Math.log(rawStep) / Math.LN10));
-                var residual = rawStep / magnitude;
-                var niceResidual = residual < 1.5 ? 1 : residual < 3 ? 2 : residual < 7 ? 5 : 10;
-                return niceResidual * magnitude;
-            }
-
-            onPaint: {
-                var ctx = getContext("2d");
-                ctx.clearRect(0, 0, width, height);
-
-                var allTimes = [];
-                var allValues = [];
-                var seriesKeys = Object.keys(series);
-                for (var k = 0; k < seriesKeys.length; k++) {
-                    var pts = series[seriesKeys[k]];
-                    for (var p = 0; p < pts.length; p++) { allTimes.push(pts[p][0]); allValues.push(pts[p][1]); }
-                }
-                if (allTimes.length === 0) { hoverInfo = null; return; }
-
-                var tMin = Math.min.apply(null, allTimes);
-                var tMax = Math.max.apply(null, allTimes);
-                if (tMax === tMin) tMax = tMin + 1;
-
-                // Scale the temperature axis to the data actually on screen,
-                // with a little headroom, instead of a fixed 0-100C range
-                // that leaves most sensors squashed into a thin band.
-                var rawMin = Math.min.apply(null, allValues);
-                var rawMax = Math.max.apply(null, allValues);
-                var step = niceStep(Math.max(1, (rawMax - rawMin) / 4));
-                var yMin = Math.floor(rawMin / step) * step - step;
-                var yMax = Math.ceil(rawMax / step) * step + step;
-                if (yMax === yMin) yMax = yMin + step;
-
-                var w = width - padLeft - padRight;
-                var h = height - padTop - padBottom;
-
-                // Grid
-                ctx.strokeStyle = Kirigami.Theme.disabledTextColor;
-                ctx.lineWidth = 0.5;
-                for (var d = yMin; d <= yMax + step / 2; d += step) {
-                    var gy = yPx(d, h, yMin, yMax);
-                    ctx.beginPath(); ctx.moveTo(padLeft, gy); ctx.lineTo(width - padRight, gy); ctx.stroke();
-                    ctx.fillStyle = Kirigami.Theme.textColor;
-                    ctx.font = "10px sans-serif";
-                    ctx.textAlign = "right";
-                    ctx.fillText(Math.round(d) + "°C", padLeft - 4, gy + 4);
-                }
-
-                // Lines
-                for (var si = 0; si < seriesKeys.length; si++) {
-                    var name = seriesKeys[si];
-                    var data = series[name];
-                    if (data.length === 0) continue;
-
-                    ctx.strokeStyle = sensorColor(name);
-                    ctx.lineWidth = 2;
-                    ctx.lineJoin = "round";
-                    ctx.beginPath();
-                    ctx.moveTo(xPx(data[0][0], tMin, tMax, w), yPx(data[0][1], h, yMin, yMax));
-                    for (var di = 1; di < data.length; di++) {
-                        ctx.lineTo(xPx(data[di][0], tMin, tMax, w), yPx(data[di][1], h, yMin, yMax));
-                    }
-                    ctx.stroke();
-                }
-
-                // Hover crosshair: nearest sample per series to the cursor's time
-                if (hoverX >= padLeft && hoverX <= width - padRight) {
-                    var hoverTime = tMin + ((hoverX - padLeft) / w) * (tMax - tMin);
-                    var entries = [];
-                    for (var hi = 0; hi < seriesKeys.length; hi++) {
-                        var hname = seriesKeys[hi];
-                        var hdata = series[hname];
-                        if (hdata.length === 0) continue;
-                        var nearest = hdata[0];
-                        for (var hj = 1; hj < hdata.length; hj++) {
-                            if (Math.abs(hdata[hj][0] - hoverTime) < Math.abs(nearest[0] - hoverTime)) nearest = hdata[hj];
-                        }
-                        entries.push({ name: hname, value: nearest[1], color: sensorColor(hname) });
-
-                        // Highlight the nearest point on its line
-                        ctx.fillStyle = sensorColor(hname);
-                        ctx.beginPath();
-                        ctx.arc(xPx(nearest[0], tMin, tMax, w), yPx(nearest[1], h, yMin, yMax), 3, 0, 2 * Math.PI);
-                        ctx.fill();
-                    }
-                    hoverInfo = { entries: entries };
-
-                    ctx.strokeStyle = Kirigami.Theme.textColor;
-                    ctx.globalAlpha = 0.3;
-                    ctx.lineWidth = 1;
-                    ctx.beginPath();
-                    ctx.moveTo(hoverX, padTop);
-                    ctx.lineTo(hoverX, height - padBottom);
-                    ctx.stroke();
-                    ctx.globalAlpha = 1;
-                } else {
-                    hoverInfo = null;
-                }
-            }
-
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
-            onHoverXChanged: requestPaint()
-
-            MouseArea {
-                anchors.fill: parent
-                hoverEnabled: true
-                onPositionChanged: function(mouse) { sensorChart.hoverX = mouse.x; }
-                onExited: sensorChart.hoverX = -1
-            }
-        }
-
-        // Floating readout following the crosshair
-        ColumnLayout {
-            visible: !KanteStyle.active && sensorChart.hoverInfo !== null && sensorChart.hoverInfo.entries.length > 0
-            x: Math.min(Math.max(sensorChart.hoverX + Kirigami.Units.smallSpacing, 0), parent.width - width)
-            y: Kirigami.Units.smallSpacing
-            spacing: 0
-
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: readoutColumn.implicitHeight + Kirigami.Units.smallSpacing
-                color: Kirigami.Theme.backgroundColor
-                opacity: 0.9
-                radius: Kirigami.Units.cornerRadius
-                border.color: Kirigami.Theme.disabledTextColor
-                border.width: 1
-
-                ColumnLayout {
-                    id: readoutColumn
-                    anchors.centerIn: parent
-                    spacing: 0
-
-                    Repeater {
-                        model: sensorChart.hoverInfo ? sensorChart.hoverInfo.entries : []
-                        RowLayout {
-                            spacing: Kirigami.Units.smallSpacing / 2
-                            Rectangle { width: 8; height: 8; radius: 4; color: modelData.color; Accessible.ignored: true }
-                            PlasmaComponents.Label {
-                                text: modelData.name + ": " + modelData.value.toFixed(1) + "°C"
-                                font.pointSize: Kirigami.Theme.smallFont.pointSize
-                            }
-                        }
-                    }
-                }
-            }
+            // Kante scales its quarter lines itself; the Canvas takes nice steps.
+            readonly property var axis: KanteStyle.active
+                ? SensorSeries.scale(aligned.values) : SensorSeries.ticks(sensorsPage.series)
+            series: sensorsPage.series
+            names: sensorsPage.availableSensors
+            colors: sensorsPage.availableSensors.map(sensorsPage.sensorColor)
+            labels: sensorsPage.sensorLabels
+            minValue: axis.min
+            maxValue: axis.max
+            step: axis.step || 1
+            unit: " °C"
+            summary: sensorsPage.chartSummary
         }
 
         // Empty state
         ColumnLayout {
             anchors.centerIn: parent
-            visible: !parent.hasData
+            visible: Object.keys(sensorsPage.series).length === 0
             spacing: Kirigami.Units.smallSpacing
 
             Kirigami.Icon {
@@ -413,53 +219,121 @@ ColumnLayout {
         }
     }
 
-    function sensorColor(name) {
-        return ColorGrading.sensorColor(name, availableSensors, darkTheme, KanteStyle.active ? KanteStyle.dataColor : null);
-    }
-
-    Kirigami.Separator { Layout.fillWidth: true }
-
-    // --- Controls ---
-    SensorPicker {
-        objectName: "sensorPicker"
+    // --- Fan speeds ---
+    ColumnLayout {
         Layout.fillWidth: true
-        Layout.margins: Kirigami.Units.smallSpacing
-        sensors: availableSensors
-        selected: selectedSensors
-        onPicked: function(names) {
-            sensorsPicked = true;
-            selectedSensors = names;
-            buildSeries();
-        }
-    }
+        visible: sensorsPage.fanKeys.length > 0
+        spacing: 0
 
-    RowLayout {
-        Layout.fillWidth: true
-        Layout.margins: Kirigami.Units.smallSpacing
-        spacing: Kirigami.Units.smallSpacing
-
-        PlasmaComponents.Label { text: i18n("Window:") }
-
-        QQC2.Slider {
-            KanteSliderSkin { control: parent }
+        Flow {
             Layout.fillWidth: true
-            from: 30
-            to: 1800
-            stepSize: 30
-            value: windowSeconds
-            onMoved: {
-                windowSeconds = Math.round(value);
-                scheduleFetch();
+            Layout.leftMargin: Kirigami.Units.smallSpacing
+            spacing: Kirigami.Units.largeSpacing
+
+            PlasmaComponents.Label {
+                text: i18n("Fan speed (RPM)")
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                opacity: 0.7
+            }
+
+            // Legend, needed only to tell several fans apart.
+            Repeater {
+                model: sensorsPage.fanKeys.length > 1 ? sensorsPage.fanKeys : []
+                Row {
+                    objectName: "fanLegend"
+                    required property string modelData
+                    spacing: Kirigami.Units.smallSpacing / 2
+                    Rectangle {
+                        width: Kirigami.Units.gridUnit / 2
+                        height: width
+                        anchors.verticalCenter: parent.verticalCenter
+                        radius: KanteStyle.active ? 0 : width / 2
+                        color: sensorsPage.fanColor(Number(parent.modelData))
+                        Accessible.ignored: true // decorative; the label names the fan
+                    }
+                    PlasmaComponents.Label {
+                        text: sensorsPage.fanLabel(parent.modelData)
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    }
+                }
             }
         }
+
+        HistoryChart {
+            objectName: "rpmChart"
+            Layout.fillWidth: true
+            // KanteLineChart labels every quarter: it needs the height for five.
+            Layout.preferredHeight: Kirigami.Units.gridUnit * (KanteStyle.active ? 5 : 3)
+            z: 1
+            series: sensorsPage.speeds
+            names: sensorsPage.fanKeys
+            colors: sensorsPage.fanKeys.map(function(key) { return sensorsPage.fanColor(Number(key)); })
+            labels: {
+                var out = {};
+                sensorsPage.fanKeys.forEach(function(key) { out[key] = sensorsPage.fanLabel(key); });
+                return out;
+            }
+            maxValue: SensorSeries.rpmTop(sensorsPage.speeds)
+            step: maxValue
+            filled: sensorsPage.fanKeys.length === 1
+            summary: i18n("Fan speed chart")
+        }
+    }
+
+    // --- Time axis, under the lines of both charts ---
+    Item {
+        objectName: "timeAxis"
+        Layout.fillWidth: true
+        Layout.preferredHeight: oldest.implicitHeight
+        visible: sensorsPage.timeSpan !== null
+
+        readonly property real ms: sensorsPage.timeSpan ? sensorsPage.timeSpan.ms : 0
 
         PlasmaComponents.Label {
-            text: {
-                var m = Math.floor(windowSeconds / 60);
-                var s = windowSeconds % 60;
-                return m + ":" + (s < 10 ? "0" : "") + s;
-            }
-            Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
+            id: oldest
+            x: tempChart.plotLeft
+            text: SensorSeries.agoText(parent.ms, sensorsPage.translate)
+            font.pointSize: Kirigami.Theme.smallFont.pointSize
         }
+        PlasmaComponents.Label {
+            x: tempChart.plotLeft + (parent.width - tempChart.plotLeft - tempChart.plotRight - width) / 2
+            text: SensorSeries.agoText(parent.ms / 2, sensorsPage.translate)
+            font.pointSize: Kirigami.Theme.smallFont.pointSize
+        }
+        PlasmaComponents.Label {
+            x: parent.width - tempChart.plotRight - width
+            text: SensorSeries.agoText(0, sensorsPage.translate)
+            font.pointSize: Kirigami.Theme.smallFont.pointSize
+        }
+    }
+
+    // --- Sensors ---
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 0
+
+        Repeater {
+            model: sensorsPage.availableSensors
+            SensorRow {
+                required property string modelData
+                objectName: "sensorRow"
+                Layout.fillWidth: true
+                rawName: modelData
+                label: sensorsPage.sensorLabels[modelData] || modelData
+                dotColor: sensorsPage.sensorColor(modelData)
+                stats: SensorSeries.stats(sensorsPage.samples, modelData)
+                current: root.thermalData && root.thermalData.temps ? root.thermalData.temps[modelData] : undefined
+                shown: sensorsPage.hiddenSensors.indexOf(modelData) < 0
+                onClicked: sensorsPage.toggleSensor(modelData)
+            }
+        }
+    }
+
+    HistoryWindow {
+        objectName: "historyWindow"
+        Layout.fillWidth: true
+        Layout.margins: Kirigami.Units.smallSpacing
+        minutes: Math.round(sensorsPage.windowSeconds / 60)
+        onPicked: function(minutes) { sensorsPage.pickWindow(minutes); }
     }
 }

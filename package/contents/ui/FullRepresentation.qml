@@ -8,6 +8,7 @@ import org.kde.kirigami as Kirigami
 import "Kante"
 import "KantePlasma"
 import "js/ColorGrading.js" as ColorGrading
+import "js/UiMemory.js" as UiMemory
 
 ColumnLayout {
     id: fullRoot
@@ -143,6 +144,15 @@ ColumnLayout {
             id: tabBar
             Layout.fillWidth: true
             visible: !KanteStyle.active
+
+            // The last tab is shown again; saved only after it is restored, the
+            // bar moves its index while it fills.
+            property bool restored: false
+            Component.onCompleted: {
+                currentIndex = UiMemory.tab(plasmoid.configuration.lastTab, count);
+                restored = true;
+            }
+            onCurrentIndexChanged: if (restored) plasmoid.configuration.lastTab = currentIndex
 
             QQC2.TabButton {
                 text: i18n("Sensors")
