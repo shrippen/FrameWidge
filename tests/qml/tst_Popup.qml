@@ -103,6 +103,50 @@ Item {
             tryVerify(function() { return fanPage().configLoaded; }, 2000);
         }
 
+        function delaySaves(ms) {
+            var done = false;
+            MockBus.delaySaves(ms, function() { done = true; });
+            tryVerify(function() { return done; }, 2000);
+        }
+
+        // Dragging on while the last change is being saved: the answer to that one
+        // must not put its value back on the page.
+        function test_fanEdit_survivesAnswerToTheLastOne() {
+            delaySaves(200);
+            var page = fanPage();
+            page.fanMode = "manual";
+            page.manualDutyPct = 60;
+            page.applyMode();
+
+            wait(100);
+            page.manualDutyPct = 70;
+            page.scheduleApply();
+
+            wait(1000);
+            compare(page.manualDutyPct, 70);
+            compare(root.configData.fan.manual.duty_pct, 70);
+        }
+
+        function test_batteryEdits_surviveAnswerToTheLastOne() {
+            delaySaves(200);
+            var page = batteryPage();
+            page.clEnabled = true;
+            page.clValue = 60;
+            page.applyChargeLimit();
+
+            wait(100);
+            page.clValue = 70;
+            page.scheduleChargeLimitApply();
+            page.rateEnabled = true;
+            page.rateC = 0.5;
+            page.scheduleRateLimitApply();
+
+            wait(1000);
+            compare(page.clValue, 70);
+            compare(root.configData.battery.charge_limit_max_pct.value, 70);
+            compare(root.configData.battery.charge_rate_c, { enabled: true, value: 0.5 });
+        }
+
         // The page with the fan settings, among the popup's items.
         function fanPage() {
             return findItem(popup, function(item) { return item.manualDutyPct !== undefined; });

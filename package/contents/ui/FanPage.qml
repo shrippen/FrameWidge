@@ -136,7 +136,8 @@ ColumnLayout {
 
     Connections {
         target: root
-        function onConfigDataChanged() { seedFromConfig(root.configData); }
+        // A waiting edit stays; its save brings the settings again.
+        function onConfigDataChanged() { if (!applyDebounce.running) seedFromConfig(root.configData); }
     }
 
     function seedFromConfig(data) {
