@@ -17,6 +17,11 @@ function rejectSaves(message, callback) {
     send({ service: SERVICE, path: OBJECT_PATH, iface: MOCK_INTERFACE, member: "RejectSaves", arguments: [message], signature: "(s)" }, callback);
 }
 
+// SetConfig takes `ms` from now on, until Reset().
+function delaySaves(ms, callback) {
+    send({ service: SERVICE, path: OBJECT_PATH, iface: MOCK_INTERFACE, member: "DelaySaves", arguments: [ms], signature: "(i)" }, callback);
+}
+
 // The next calibration fails with `message` until Reset().
 function failCalibration(message, callback) {
     send({ service: SERVICE, path: OBJECT_PATH, iface: MOCK_INTERFACE, member: "FailCalibration", arguments: [message], signature: "(s)" }, callback);

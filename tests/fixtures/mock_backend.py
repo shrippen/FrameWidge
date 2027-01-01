@@ -14,6 +14,8 @@ A second, test-only interface io.github.shrippen.FrameWidge.Mock has:
                the update hint), until Reset().
   RejectSaves(s) -> every change (WRITES) fails with this message, as without polkit's
                consent, until Reset().
+  DelaySaves(i) -> SetConfig is carried out and answered this many ms late, as while polkit
+               decides; other calls overtake it. Until Reset().
   FailCalibration(s) -> the next calibration fails with this message, until Reset().
   AddFutureSample() -> ThermalHistory starts with a sample an hour ahead, as after the clock
                was set back (dual boot, RTC in local time), until Reset().
@@ -60,6 +62,7 @@ INTROSPECTION = f"""
     <method name="AddFutureSample"/>
     <method name="FailCalibration"><arg name="message" type="s" direction="in"/></method>
     <method name="RejectSaves"><arg name="message" type="s" direction="in"/></method>
+    <method name="DelaySaves"><arg name="ms" type="i" direction="in"/></method>
     <method name="SetApi"><arg name="level" type="i" direction="in"/></method>
     <method name="Shots"><arg type="s" direction="out"/></method>
   </interface>
@@ -135,6 +138,7 @@ class State:
         self.requests = []
         self.future = False
         self.reject = ""
+        self.save_delay_ms = 0
         self.calibration = dict(IDLE)
         self.calibration_error = ""
         self.api = API_LEVEL
@@ -222,6 +226,7 @@ MOCK_HANDLERS = {
     "SetApi": set_api,
     "FailCalibration": lambda message: setattr(STATE, "calibration_error", message),
     "RejectSaves": lambda message: setattr(STATE, "reject", message),
+    "DelaySaves": lambda ms: setattr(STATE, "save_delay_ms", ms),
     "Shots": lambda: json.dumps(SHOTS),
 }
 
@@ -237,6 +242,14 @@ def on_call(_conn, _sender, _path, interface, member, params, invocation):
         if member in WRITES and STATE.reject:
             invocation.return_dbus_error("org.freedesktop.DBus.Error.AccessDenied", STATE.reject)
             return
+    if member == "SetConfig" and STATE.save_delay_ms:
+        GLib.timeout_add(STATE.save_delay_ms, answer, handlers, member, args, invocation)
+        return
+    answer(handlers, member, args, invocation)
+
+
+def answer(handlers, member, args, invocation):
+    """Returns None: as a GLib timeout it runs once."""
     try:
         reply = handlers[member](*args)
     except (KeyError, ValueError) as error:

@@ -34,7 +34,10 @@ ColumnLayout {
 
     Connections {
         target: root
-        function onConfigDataChanged() { seedFromConfig(root.configData); }
+        // A waiting edit stays; its save brings the settings again.
+        function onConfigDataChanged() {
+            if (!chargeLimitDebounce.running && !rateLimitDebounce.running) seedFromConfig(root.configData);
+        }
     }
 
     function seedFromConfig(data) {

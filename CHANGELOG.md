@@ -30,6 +30,7 @@ The widget tells you what you would otherwise miss: a hot CPU, a new version, a 
 - A manual duty of 0 % is shown as 0 %. The Fan tab showed 50 % and would have set it with the next change.
 - A fan whose own setting is removed, with none for all fans, goes back to the laptop's control. It stayed at its last speed.
 - Clearing the charge threshold of the charge rate limit works; the service kept the old value.
+- A slider or curve you keep dragging no longer jumps back to the value saved just before, losing your last change.
 - When the service refuses a change (no permission, an invalid value), the popup says so and shows the values that are really in effect. Until now the control stayed on a value that was never set.
 - The curve editor (System style) draws the curve to 0 % at 0 °C and 100 % at 100 °C, as the service runs it. Past the last point the marker showed too little: 80 % where the fan ran at 90 %.
 - A sensor has the same color on the Sensors and the Fan tab (System style).
@@ -71,6 +72,7 @@ Das Widget meldet, was dir sonst entgeht: eine heiße CPU, eine neue Version, ei
 - Eine manuelle Leistung von 0 % steht als 0 % da. Die Seite Lüfter zeigte 50 % und hätte sie mit der nächsten Änderung gesetzt.
 - Ein Lüfter, dessen eigene Einstellung entfällt, ohne dass es eine für alle gibt, geht an die Steuerung des Laptops zurück. Er blieb bei seiner letzten Leistung stehen.
 - Die Ladeschwelle der Laderate lässt sich löschen; der Dienst behielt den alten Wert.
+- Ein Regler oder eine Kurve, die du weiter ziehst, springt nicht mehr auf den eben gespeicherten Wert zurück; die letzte Änderung ging dabei verloren.
 - Lehnt der Dienst eine Änderung ab (keine Berechtigung, ungültiger Wert), sagt das Popup es und zeigt wieder die Werte, die wirklich gelten. Bisher blieb der Regler auf einem Wert stehen, der nie gesetzt wurde.
 - Der Kurveneditor (Stil System) zeichnet die Kurve bis 0 % bei 0 °C und 100 % bei 100 °C, so wie der Dienst sie fährt. Hinter dem letzten Punkt zeigte die Markierung zu wenig: 80 %, wo der Lüfter mit 90 % lief.
 - Ein Sensor hat auf den Seiten Sensoren und Lüfter dieselbe Farbe (Stil System).
