@@ -16,6 +16,7 @@ running as root does the work on the hardware; the widget only talks to that ser
 | `service/src/dbus.rs` | The service's interface for the widget, on the system bus. The schema is described in `DESIGN.md`. |
 | `service/src/control.rs` | The one control loop: steps fans, charge settings and history, each at its interval. |
 | `service/src/fan.rs`, `battery.rs` | The rules: fan curve with hysteresis, keeping the charge limit and lifting it for one full charge. |
+| `service/src/heat.rs` | The heat guard: when the laptop is too hot for a manual duty. `fan.rs` asks it. |
 | `service/src/calibration.rs` | Measuring the speed of each fan per duty: what D-Bus and the loop share about it, and its steps. |
 | `service/src/telemetry.rs` | The recent history for the graph. |
 | `service/src/config.rs` | The settings on disk and their defaults, in the schema the widget reads and writes. |

@@ -6,6 +6,8 @@
 mod calibration;
 #[path = "service/full_charge.rs"]
 mod full_charge;
+#[path = "service/heat.rs"]
+mod heat;
 #[path = "service/per_fan.rs"]
 mod per_fan;
 
@@ -626,8 +628,8 @@ fn per_fan_manual_duties_count_the_fans_once() {
     thread::sleep(Duration::from_secs(5));
     let reads = thermal_reads(&s) - before;
     assert!(
-        reads <= 1,
-        "{reads} thermal reads in 5 s, the fan count is known"
+        reads <= 2,
+        "{reads} thermal reads in 5 s, the heat guard looks every 5 s"
     );
 }
 

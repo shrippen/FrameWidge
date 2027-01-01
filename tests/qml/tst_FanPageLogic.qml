@@ -441,6 +441,30 @@ Item {
             compare(label.text, "40% ≈ 1600 RPM");
         }
 
+        function test_lowDutyWarns() {
+            root.configData = { fan: { mode: "manual", manual: { duty_pct: 19 } } };
+            var hint = findChild(fanPage, "heatHint");
+            verify(hint && hint.text.indexOf("slow") > 0, "no warning at 19 %");
+            compare(hint.text.indexOf("90"), -1, "a service before 1.5 has no guard");
+            root.thermalData = { temps: { CPU: 50 }, fans: [{ rpm: 2100 }], heat_guard: false };
+            verify(hint.text.indexOf("90") > 0, hint.text);
+            fanPage.manualDutyPct = 20;
+            compare(hint.text, "");
+            fanPage.manualDutyPct = 5;
+            fanPage.fanMode = "curve";
+            compare(hint.text, "", "a curve follows the temperature");
+        }
+
+        function test_heatGuardIsShown() {
+            root.configData = { fan: { mode: "manual", manual: { duty_pct: 50 } } };
+            var hint = findChild(fanPage, "heatHint");
+            verify(hint);
+            root.thermalData = { temps: { CPU: 92 }, fans: [{ rpm: 2100 }], heat_guard: true };
+            verify(hint.text.indexOf("Too hot") === 0, hint.text);
+            root.thermalData = { temps: { CPU: 70 }, fans: [{ rpm: 2100 }], heat_guard: false };
+            compare(hint.text, "");
+        }
+
         function test_measuringNeedsTheNewService() {
             twoFans();
             var button = findChild(fanPage, "calibrateButton");

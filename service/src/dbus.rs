@@ -10,6 +10,7 @@ use crate::{profiles, system, App};
 use serde::Serialize;
 use serde_json::json;
 use std::collections::HashMap;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use zbus::fdo::{Error, Result};
 use zbus::message::Header;
@@ -51,11 +52,12 @@ impl Service {
 
     async fn thermal(&self) -> Result<String> {
         let app = Arc::clone(&self.app);
-        to_json(
-            &blocking::unblock(move || app.thermal())
-                .await
-                .map_err(Error::Failed)?,
-        )
+        let thermal = blocking::unblock(move || app.thermal())
+            .await
+            .map_err(Error::Failed)?;
+        let mut thermal = serde_json::to_value(thermal).map_err(fail)?;
+        thermal["heat_guard"] = json!(self.app.heat_guard.load(Ordering::Relaxed));
+        Ok(thermal.to_string())
     }
 
     /// The whole history; widgets up to 1.3 read it.

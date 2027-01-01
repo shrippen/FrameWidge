@@ -10,6 +10,11 @@ Vorbereiten: Dienst und Widget aus dem Branch einrichten (README, „Update“).
 - [ ] `sudo systemctl start framewidged`, wieder 60 %, dann `sudo systemctl kill -s KILL framewidged`: Nach etwa 5 Sekunden läuft der Dienst wieder mit 60 %. Dazwischen regelt der Laptop.
 - [ ] Zurück auf „Automatisch“ stellen.
 
+## Hitzeschutz
+
+- [ ] „Manuell“, 15 %: Unter dem Regler steht eine Warnung. Den Laptop voll belasten und danebenbleiben: Ab 90 °C (Seite Sensoren, heißester Wert) sagt das Popup, dass der Laptop die Lüfter regelt, und sie werden schneller. Wird er dabei nicht heiß genug, diesen Punkt offen lassen.
+- [ ] Last beenden: Unter 80 °C laufen sie wieder mit 15 %, der Hinweis verschwindet. Zurück auf „Automatisch“.
+
 ## Drehzahlen messen (Framework 13 und 16, je einmal)
 
 Netzteil angeschlossen, Laptop im Leerlauf. Vorher auf der Seite Lüfter fest 45 % einstellen.

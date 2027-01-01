@@ -42,6 +42,9 @@ ColumnLayout {
     // Speeds measured by the service per duty, null before.
     property var calibration: null
 
+    // Below it a warning: too little air for a laptop under load.
+    readonly property int lowDutyPct: 20
+
     // Live data
     property int liveRpm: activeFan !== PerFan.ALL && activeFan < fanCount ? root.thermalData.fans[activeFan].rpm : root.fanRpm
     property real liveTemp: root.cpuTemp
@@ -457,6 +460,25 @@ ColumnLayout {
             readonly property int rpm: PerFan.rpmAt(calibration, activeFan, manualDutyPct)
             text: rpm >= 0 ? i18n("%1% ≈ %2 RPM", manualDutyPct, rpm) : manualDutyPct + "%"
             Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5
+        }
+    }
+
+    PlasmaComponents.Label {
+        objectName: "heatHint"
+        Layout.fillWidth: true
+        Layout.leftMargin: Kirigami.Units.largeSpacing
+        Layout.rightMargin: Kirigami.Units.largeSpacing
+        visible: text !== ""
+        wrapMode: Text.WordWrap
+        color: Kirigami.Theme.neutralTextColor
+        text: {
+            if (fanMode !== "manual") return "";
+            if (root.thermalData && root.thermalData.heat_guard) return i18n("Too hot: the laptop controls the fans until it has cooled down.");
+            if (manualDutyPct >= lowDutyPct) return "";
+            // Services before 1.5 do not step in.
+            return root.thermalData && root.thermalData.heat_guard !== undefined
+                ? i18n("So slow the laptop can get hot. From 90 °C on it controls the fans itself.")
+                : i18n("So slow the laptop can get hot.");
         }
     }
 

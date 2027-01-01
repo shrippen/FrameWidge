@@ -76,7 +76,8 @@ APU = "cpu@4c"
 BOARD = "local_f75303@4d"
 THERMAL = {
     "temps": {APU: 55, BOARD: 48},
-    "fans": [{"name": "APU Fan", "rpm": 2200}]
+    "fans": [{"name": "APU Fan", "rpm": 2200}],
+    "heat_guard": False
 }
 
 POWER = {

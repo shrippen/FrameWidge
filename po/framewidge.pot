@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 17:21+0000\n"
+"POT-Creation-Date: 2027-01-01 14:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -348,6 +348,16 @@ msgstr ""
 msgid "%1% ≈ %2 RPM"
 msgstr ""
 
+msgid "Too hot: the laptop controls the fans until it has cooled down."
+msgstr ""
+
+msgid ""
+"So slow the laptop can get hot. From 90 °C on it controls the fans itself."
+msgstr ""
+
+msgid "So slow the laptop can get hot."
+msgstr ""
+
 msgid "Measure speeds again…"
 msgstr ""
 
@@ -445,6 +455,21 @@ msgstr ""
 msgid "What's new"
 msgstr ""
 
+msgid "Service offline"
+msgstr ""
+
+msgid "Service out of date"
+msgstr ""
+
+msgid "framework_tool not found"
+msgstr ""
+
+msgid "Battery: %1%"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
 msgid "Copy"
 msgstr ""
 
@@ -534,19 +559,4 @@ msgstr ""
 msgid ""
 "The CPU has been above %1 °C for %2 seconds, now %3 °C. Check the fan curve "
 "and the vents."
-msgstr ""
-
-msgid "Service offline"
-msgstr ""
-
-msgid "Service out of date"
-msgstr ""
-
-msgid "framework_tool not found"
-msgstr ""
-
-msgid "Battery: %1%"
-msgstr ""
-
-msgid "Connected"
 msgstr ""
