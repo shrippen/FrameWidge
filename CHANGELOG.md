@@ -11,6 +11,8 @@ The widget tells you what you would otherwise miss: a hot CPU, a new version, a 
 - Settings per fan (Framework 16): on the Fan tab choose a fan and give it a duty or a curve of its own; without one it follows the settings for all fans.
 - "Measure speeds" on the Fan tab runs the fans through five duties and then shows the speed beside the duty you set. If you close it, the laptop gets hot or the widget crashes, your own fan settings apply again. Needs the new service.
 - New Sensors tab: temperatures with a time axis, fan speeds below it, and a list with readable names, lowest, highest and current value; click a sensor to hide its line, pick 1, 5 or 30 minutes. The widget remembers both and the tab you used last.
+- Right-click menu: fan mode, your curve presets and "Charge full once" without opening the popup. The tooltip names the fan mode.
+- The Battery tab shows how long the battery lasts, and while charging how long until your charge limit.
 - Heat guard for a manual fan duty: from 90 °C the laptop controls its fans itself, below 80 °C your duty applies again; the popup says so. Until now the fans stayed at 0 % even at 99 °C if you had set that. Below 20 % the Fan tab warns. 100 % stays as it is. Needs the new service.
 - A notification when the CPU stays above a temperature you set for longer than you set (settings, "Heat warning", off by default). It comes once until the CPU has cooled down again.
 - The popup tells you when a newer FrameWidge is out, with a link to what is new. It asks at most once a day and sends nothing about you; switch it off in the settings. The KDE Store package leaves it to Discover.
@@ -48,6 +50,8 @@ Das Widget meldet, was dir sonst entgeht: eine heiße CPU, eine neue Version, ei
 - Einstellungen je Lüfter (Framework 16): Auf der Seite Lüfter einen Lüfter wählen und ihm eine eigene Leistung oder Kurve geben; ohne sie folgt er den Einstellungen für alle.
 - „Drehzahlen messen“ auf der Seite Lüfter fährt die Lüfter durch fünf Stufen und zeigt danach neben der eingestellten Leistung die Drehzahl. Schließt du das Fenster, wird der Laptop heiß oder stürzt das Widget ab, gelten wieder deine Lüftereinstellungen. Braucht den neuen Dienst.
 - Neue Seite Sensoren: Temperaturen mit Zeitachse, darunter die Drehzahlen, und eine Liste mit lesbaren Namen, niedrigstem, höchstem und aktuellem Wert; ein Klick auf einen Sensor blendet seine Linie aus, Zeitraum 1, 5 oder 30 Minuten. Das Widget merkt sich beides und die zuletzt benutzte Seite.
+- Rechtsklick-Menü: Lüftermodus, deine Kurven-Presets und „Einmal voll laden“, ohne das Popup zu öffnen. Der Tooltip nennt den Lüftermodus.
+- Die Akkuseite zeigt, wie lange der Akku noch reicht, und beim Laden, wie lange es bis zu deinem Ladelimit dauert.
 - Hitzeschutz bei fester Lüfterleistung: Ab 90 °C regelt der Laptop seine Lüfter selbst, unter 80 °C gilt wieder deine Leistung; das Popup sagt es. Bisher blieben die Lüfter auch bei 99 °C auf 0 %, wenn das so eingestellt war. Unter 20 % warnt die Seite Lüfter. 100 % bleiben, wie sie sind. Braucht den neuen Dienst.
 - Eine Benachrichtigung, wenn die CPU länger als eingestellt heißer als eingestellt ist (Einstellungen, „Hitzewarnung“, voreingestellt aus). Sie kommt einmal, bis die CPU wieder abgekühlt ist.
 - Das Popup sagt, wenn es ein neueres FrameWidge gibt, mit Link zu den Neuerungen. Es fragt höchstens einmal am Tag und sendet nichts über dich; abschaltbar in den Einstellungen. Beim Paket aus dem KDE Store meldet das Discover.

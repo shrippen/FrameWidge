@@ -2,6 +2,8 @@ import QtQuick
 
 import org.kde.activities as Activities
 
+import "js/Presets.js" as Presets
+
 // Loads the fan curve preset tagged with the Plasma activity one changes to.
 // main.qml creates it, so it works with the popup never opened.
 //
@@ -43,9 +45,7 @@ QtObject {
         pendingId = "";
         if (index < 0) return;
 
-        // null, not left out: the service merges patches, a missing key keeps the old rate.
-        var curve = Object.assign({ rate_limit_down_pct_per_step: null }, presets[index].curve);
-        switched(index, { fan: { mode: "curve", curve: curve } });
+        switched(index, Presets.patch(presets[index]));
     }
 
     // Verified against a live session: the roles "id", "name" and "current" of

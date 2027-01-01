@@ -51,6 +51,13 @@ function running(presets, mode, curve, lastName) {
     return presets.findIndex(matches);
 }
 
+// The change for SetConfig that loads a preset.
+function patch(preset) {
+    // null, not left out: the service merges patches, a missing key keeps the old rate.
+    var curve = Object.assign({ rate_limit_down_pct_per_step: null }, preset.curve);
+    return { fan: { mode: "curve", curve: curve } };
+}
+
 function untagged(preset) {
     return Object.assign({}, preset, { power_source: null });
 }

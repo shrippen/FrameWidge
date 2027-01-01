@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import org.kde.kirigami as Kirigami
 
 import "../../package/contents/ui" as UI
 import "../../package/contents/ui/Kante"
@@ -59,6 +60,22 @@ Item {
         function test_dischargingOnAc_isNegative() {
             shows({ ac_present: true, charging: false, discharging: true, percentage: 50,
                     present_rate_ma: 1000, present_voltage_mv: 15000 }, "-15.00 W");
+        }
+
+        function test_timeLeft_onlyWhileCurrentFlows() {
+            var battery = { ac_present: false, charging: false, discharging: true, percentage: 50, charge_limit_max_pct: 80,
+                            remaining_capacity_mah: 2000, last_full_charge_capacity_mah: 4000,
+                            present_rate_ma: 800, present_voltage_mv: 15000 };
+            shows(battery, "about 2 h 30 min");
+            compare(findChild(batteryPage, "timeLeft").Kirigami.FormData.label, "Empty in:");
+
+            shows(Object.assign({}, battery, { charging: true, discharging: false }), "about 1 h 30 min");
+            compare(findChild(batteryPage, "timeLeft").Kirigami.FormData.label, "80% in:");
+
+            shows(Object.assign({}, battery, { remaining_capacity_mah: 1600 }), "about 2 h");
+
+            root.powerData = { battery: Object.assign({}, battery, { discharging: false }) };
+            verify(!findChild(batteryPage, "timeLeft").visible);
         }
 
         // The service sends null for what it cannot read.

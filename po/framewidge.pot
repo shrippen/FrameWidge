@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 15:32+0100\n"
+"POT-Creation-Date: 2027-01-01 15:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -71,10 +71,25 @@ msgstr ""
 msgid "Not charging"
 msgstr ""
 
+msgid "about %1 min"
+msgstr ""
+
+msgid "about %1 h"
+msgstr ""
+
+msgid "about %1 h %2 min"
+msgstr ""
+
 msgid "State of Charge:"
 msgstr ""
 
 msgid "Power:"
+msgstr ""
+
+msgid "%1% in:"
+msgstr ""
+
+msgid "Empty in:"
 msgstr ""
 
 msgid "Health:"
@@ -309,6 +324,21 @@ msgstr ""
 msgid "Click Reload to fetch the service log (last 500 lines)."
 msgstr ""
 
+msgid "Fan: Manual (%1%)"
+msgstr ""
+
+msgid "Fan: Curve"
+msgstr ""
+
+msgid "Fan: Auto"
+msgstr ""
+
+msgid "Preset “%1”"
+msgstr ""
+
+msgid "Cancel full charge"
+msgstr ""
+
 msgid "Fan curve editor"
 msgstr ""
 
@@ -466,6 +496,18 @@ msgid "Window:"
 msgstr ""
 
 msgid "%1 min"
+msgstr ""
+
+msgid "Fan mode: Auto"
+msgstr ""
+
+msgid "Fan mode: Manual (%1%)"
+msgstr ""
+
+msgid "Fan mode: Curve (%1)"
+msgstr ""
+
+msgid "Fan mode: Curve"
 msgstr ""
 
 msgid "CPU"

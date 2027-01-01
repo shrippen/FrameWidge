@@ -112,6 +112,14 @@ ColumnLayout {
         return watts === Battery.UNKNOWN_VALUE ? "—" : sign + watts.toFixed(2) + " W";
     }
 
+    function durationText(minutes) {
+        if (minutes < 60) {
+            return i18n("about %1 min", minutes);
+        }
+        var hours = Math.floor(minutes / 60);
+        return minutes % 60 === 0 ? i18n("about %1 h", hours) : i18n("about %1 h %2 min", hours, minutes % 60);
+    }
+
     // --- Info bar ---
     Kirigami.FormLayout {
         Layout.fillWidth: true
@@ -125,6 +133,15 @@ ColumnLayout {
         PlasmaComponents.Label {
             Kirigami.FormData.label: i18n("Power:")
             text: batteryPage.powerText()
+        }
+
+        PlasmaComponents.Label {
+            objectName: "timeLeft"
+            readonly property real minutes: Battery.minutesLeft(batteryPage.battery)
+            visible: minutes !== Battery.UNKNOWN_VALUE
+            Kirigami.FormData.label: Battery.state(batteryPage.battery) === Battery.State.CHARGING
+                ? i18n("%1% in:", Battery.target(batteryPage.battery)) : i18n("Empty in:")
+            text: visible ? batteryPage.durationText(Battery.roundMinutes(minutes)) : ""
         }
 
         PlasmaComponents.Label {

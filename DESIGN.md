@@ -99,9 +99,11 @@ Tabs instead of the web UI's side-by-side panels — a popup can't render four c
 | Sensors | `ThermalHistorySince` | Temperature chart, fan speed strip on the same time axis, list of sensors (range, current value, click hides the line), window of 1, 5 or 30 min |
 | Fan | `Config`, `SetConfig`, `Thermal`, `StartCalibration`, `CancelCalibration`, `Calibration` | From the top: curve presets (every mode; choosing loads; the running one is "active"; delete with 8 s undo; stored by the service, optionally applied by Plasma Activity or by the service on plug/unplug), live line, mode selector, settings per fan, CurveEditor or duty slider with heat hint, sensors, "Advanced" (closed: hysteresis, rate limits and poll, or the calibration dialog) |
 | Power | `Power`, `SetPowerProfile` | AC state and the system power profile (power-profiles-daemon) |
-| Battery | `Power`, `Config`, `SetConfig`, `StartFullCharge`, `CancelFullCharge` | Info bar + charge limit slider, "Charge full once" + rate limit with SoC threshold |
+| Battery | `Power`, `Config`, `SetConfig`, `StartFullCharge`, `CancelFullCharge` | Info bar (with the time until empty, or until the limit while charging, at the current of now) + charge limit slider, "Charge full once" + rate limit with SoC threshold |
 
 The popup remembers, in the widget's settings, the sensors switched off (raw names, so new ones show), the time window and the tab shown last. Sensors have readable names (`js/SensorNames.js`); unknown ones keep the raw name, which is also the tooltip.
+
+The right-click menu (`ContextMenu.qml`) switches the fan mode, loads a preset and starts "Charge full once"; the tooltip names the fan mode and the running preset. Opening the menu asks for the state; the answer changes the entries in place, and only another set of entries (a new preset) makes them anew.
 
 There is no in-popup "Settings" tab: system info, telemetry poll config, and the log viewer all live in the right-click **Configure...** dialog's "System Info" page instead (`ConfigSystemInfo.qml`), alongside the existing "General" page (`ConfigGeneral.qml`) — see "Settings live in one place" below for why.
 
