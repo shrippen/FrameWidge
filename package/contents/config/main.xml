@@ -73,6 +73,24 @@
         </entry>
     </group>
 
+    <!-- What the popup remembers; checked on reading (js/UiMemory.js). -->
+    <group name="Popup">
+        <entry name="hiddenSensors" type="StringList">
+            <label>Sensors whose line is switched off on the Sensors tab, by their raw names</label>
+            <default></default>
+        </entry>
+        <entry name="historyMinutes" type="Int">
+            <label>Time window of the Sensors tab in minutes (1, 5 or 30)</label>
+            <default>5</default>
+        </entry>
+        <entry name="lastTab" type="Int">
+            <label>Tab of the popup shown last</label>
+            <default>0</default>
+            <min>0</min>
+            <max>3</max>
+        </entry>
+    </group>
+
     <group name="FanCurvePresets">
         <!--
             Fan curve presets of FrameWidge 1.2 and older. They live in the

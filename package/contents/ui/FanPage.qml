@@ -13,6 +13,7 @@ import "js/CurveMath.js" as CurveMath
 import "js/HeatHint.js" as HeatHint
 import "js/PerFan.js" as PerFan
 import "js/Readings.js" as Readings
+import "js/SensorNames.js" as SensorNames
 
 ColumnLayout {
     id: fanPage
@@ -55,9 +56,10 @@ ColumnLayout {
     readonly property var curveLiveMarkers: {
         var temps = root.thermalData && root.thermalData.temps ? root.thermalData.temps : {};
         var kanteColor = KanteStyle.active ? KanteStyle.dataColor : null;
+        var labels = SensorNames.labels(availableSensors, function(text) { return i18n(text); });
         return Readings.curveSensors(temps, selectedSensors).map(function(name) {
             var color = ColorGrading.sensorColor(name, availableSensors, darkTheme, kanteColor);
-            return { label: name, temp: temps[name], color: color };
+            return { label: labels[name], temp: temps[name], color: color };
         });
     }
 
