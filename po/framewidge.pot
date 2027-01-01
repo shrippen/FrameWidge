@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 15:16+0100\n"
+"POT-Creation-Date: 2027-01-01 15:32+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -24,6 +24,12 @@ msgid "System Info"
 msgstr ""
 
 msgid "(unnamed activity)"
+msgstr ""
+
+msgid "Advanced"
+msgstr ""
+
+msgid "Advanced: %1"
 msgstr ""
 
 msgctxt "color band: everything above N"
@@ -318,6 +324,18 @@ msgstr ""
 msgid "%1°C → %2%"
 msgstr ""
 
+msgid "Hysteresis (°C):"
+msgstr ""
+
+msgid "Rate limit (%/step):"
+msgstr ""
+
+msgid "Separate down rate:"
+msgstr ""
+
+msgid "Poll (ms):"
+msgstr ""
+
 msgid "Fan %1"
 msgstr ""
 
@@ -364,22 +382,19 @@ msgstr ""
 msgid "So slow the laptop can get hot."
 msgstr ""
 
+msgid "Measure speeds"
+msgstr ""
+
+msgid "Hysteresis, step size"
+msgstr ""
+
+msgid "Hysteresis, step size, polling"
+msgstr ""
+
 msgid "Measure speeds again…"
 msgstr ""
 
 msgid "Measure speeds…"
-msgstr ""
-
-msgid "Hysteresis (°C):"
-msgstr ""
-
-msgid "Rate limit (%/step):"
-msgstr ""
-
-msgid "Separate down rate:"
-msgstr ""
-
-msgid "Poll (ms):"
 msgstr ""
 
 msgid "Preset:"
@@ -388,44 +403,30 @@ msgstr ""
 msgid "(none selected)"
 msgstr ""
 
-msgid "Load"
+msgctxt "fan curve preset"
+msgid "active"
 msgstr ""
 
-msgid "Save as…"
+msgctxt "fan curve preset"
+msgid "changed"
+msgstr ""
+
+msgid "Save…"
 msgstr ""
 
 msgid "Delete preset"
+msgstr ""
+
+msgid "Preset “%1” deleted"
+msgstr ""
+
+msgid "Undo"
 msgstr ""
 
 msgid "(unnamed)"
 msgstr ""
 
 msgid "Current activity: %1"
-msgstr ""
-
-msgid "Save Fan Curve Preset"
-msgstr ""
-
-msgid ""
-"Saves the current curve, hysteresis, rate limit, and sensor selection under "
-"this name."
-msgstr ""
-
-msgid "Preset name"
-msgstr ""
-
-msgid "Auto-apply on activity:"
-msgstr ""
-
-msgid "(none)"
-msgstr ""
-
-msgid "Auto-apply on power source:"
-msgstr ""
-
-msgid ""
-"The service switches to this preset when the laptop is plugged in or "
-"unplugged, also while the widget is closed."
 msgstr ""
 
 msgid "All"
@@ -569,6 +570,31 @@ msgstr ""
 msgid ""
 "The system's power profile, the same setting as in Plasma's battery applet. "
 "It sets the CPU's energy preference and the firmware's platform profile."
+msgstr ""
+
+msgid "Save Fan Curve Preset"
+msgstr ""
+
+msgid ""
+"Saves the current curve, hysteresis, rate limit, and sensor selection under "
+"this name."
+msgstr ""
+
+msgid "Preset name"
+msgstr ""
+
+msgid "Auto-apply on activity:"
+msgstr ""
+
+msgid "(none)"
+msgstr ""
+
+msgid "Auto-apply on power source:"
+msgstr ""
+
+msgid ""
+"The service switches to this preset when the laptop is plugged in or "
+"unplugged, also while the widget is closed."
 msgstr ""
 
 msgid "Sensors:"
