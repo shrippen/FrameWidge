@@ -14,7 +14,7 @@ tests/smoke/smoke_plasmawindowed.sh            # real-host load test
 
 ## Unit tests
 
-The pages (`FanPage`, `PowerPage`, `BatteryPage`, `SensorsPage`) use an unqualified `root`, resolved via id scope. In the widget it is the `PlasmoidItem` in `main.qml`. Each `tst_*PageLogic.qml` recreates it as `Item { id: root }` with only the properties and functions the page touches (`configData`, `thermalData`, `powerData`, `saveConfig()`, ...). No mocking framework, no Plasma host.
+The pages (`FanPage`, `ProfilesPage`, `BatteryPage`, `SensorsPage`) use an unqualified `root`, resolved via id scope. In the widget it is the `PlasmoidItem` in `main.qml`. Each `tst_*Logic.qml` recreates it as `Item { id: root }` with only the properties and functions the page touches (`configData`, `thermalData`, `powerData`, `saveConfig()`, ...). No mocking framework, no Plasma host.
 
 `i18n()` is injected by Plasma and undefined in `qmltestrunner`. The resulting `ReferenceError: i18n is not defined` warnings are harmless. A real failure is a `FAIL!` line.
 
@@ -29,6 +29,8 @@ Test-only interface of the mock (`io.github.shrippen.FrameWidge.Mock`, called th
 The service has its own tests: `cargo test` in `service/` (unit tests, and the real binary on a private bus with a fake `framework_tool`, sysfs and power-profiles-daemon).
 
 `tst_KanteStyle.qml` checks that the `visualStyle` setting maps to `KanteStyle.kind`, `tst_KanteWidget.qml` that the Kante-styled parts load and survive switching the style. `tst_KanteAdoption.qml` checks that the pages use the Kante elements (curve editor, line chart, chips, band editor, command boxes) in the Kante styles and the platform ones in System, and that edits reach the config. `tst_SensorSeries.qml` covers the chart data shaping.
+
+`tst_Profiles.qml` covers `js/Profiles.js`, `tst_ProfilesPage.qml` applies, saves and deletes profiles against the mock.
 
 `tst_Popup.qml` loads the whole popup with `ServiceConfig.qml` against the mock.
 

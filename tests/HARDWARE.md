@@ -43,6 +43,10 @@ Netzteil angeschlossen, Laptop im Leerlauf. Vorher auf der Seite Lüfter fest 45
 - [ ] Wieder „Einmal voll laden“, Deckel zu, eine Minute warten, Deckel auf: 80 %.
 - [ ] Einmal bis zum Ende laden: Meldet der Akku 100 % und zeigt `framework_tool` danach 80 %? Bleibt er bei 99 % stehen, endet es erst nach 24 Stunden; dann bitte melden.
 
+## Profile
+
+- [ ] Seite Profile: „Automatisch“, Ausgeglichen, Grenze 100 % als Profil speichern. Dann feste 60 %, Energie sparen, Grenze 80 % einstellen, als zweites speichern. Das erste anwenden, dann das zweite: Lüfter, Energieprofil (Plasmas Akku-Applet) und `framework_tool --charge-limit` passen jedes Mal, „aktiv“ steht beim angewendeten.
+
 ## Laderate
 
 - [ ] Grenze 0,5 C mit Schwelle 80 % setzen, dann die Schwelle löschen. Lädt er auch unter 80 % langsamer? Offen ist, ob der Laptop die alte Schwelle vergisst.

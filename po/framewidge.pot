@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 15:53+0100\n"
+"POT-Creation-Date: 2027-01-01 16:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -450,9 +450,6 @@ msgstr ""
 msgid "Preset “%1” deleted"
 msgstr ""
 
-msgid "Undo"
-msgstr ""
-
 msgid "(unnamed)"
 msgstr ""
 
@@ -477,7 +474,7 @@ msgstr ""
 msgid "Fan"
 msgstr ""
 
-msgid "Power"
+msgid "Profiles"
 msgstr ""
 
 msgid "Battery"
@@ -614,6 +611,42 @@ msgid ""
 "It sets the CPU's energy preference and the firmware's platform profile."
 msgstr ""
 
+msgctxt "profile in effect"
+msgid "%1 · active"
+msgstr ""
+
+msgid "Manual %1%"
+msgstr ""
+
+msgid "Curve “%1”"
+msgstr ""
+
+msgid "Custom curve"
+msgstr ""
+
+msgid "Limit %1%"
+msgstr ""
+
+msgid ""
+"A profile keeps fan settings, power profile and charge limit under one name "
+"and switches all three at once."
+msgstr ""
+
+msgid "Profiles need the new service."
+msgstr ""
+
+msgid "Delete profile “%1”"
+msgstr ""
+
+msgid "Delete profile"
+msgstr ""
+
+msgid "Profile “%1” deleted"
+msgstr ""
+
+msgid "Save current state…"
+msgstr ""
+
 msgid "Save Fan Curve Preset"
 msgstr ""
 
@@ -637,6 +670,23 @@ msgstr ""
 msgid ""
 "The service switches to this preset when the laptop is plugged in or "
 "unplugged, also while the widget is closed."
+msgstr ""
+
+msgid "Save Profile"
+msgstr ""
+
+msgid ""
+"Saves the fan settings, power profile and charge limit of now under this "
+"name."
+msgstr ""
+
+msgid "Profile name"
+msgstr ""
+
+msgid "A profile of this name exists and is overwritten."
+msgstr ""
+
+msgid "Save"
 msgstr ""
 
 msgid "Sensors:"
@@ -672,4 +722,7 @@ msgstr ""
 msgid ""
 "The CPU has been above %1 °C for %2 seconds, now %3 °C. Check the fan curve "
 "and the vents."
+msgstr ""
+
+msgid "Undo"
 msgstr ""

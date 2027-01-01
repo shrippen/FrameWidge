@@ -98,12 +98,21 @@ Tabs instead of the web UI's side-by-side panels — a popup can't render four c
 |-----|--------------|-------|
 | Sensors | `ThermalHistorySince` | Temperature chart, fan speed strip on the same time axis, list of sensors (range, current value, click hides the line), window of 1, 5 or 30 min |
 | Fan | `Config`, `SetConfig`, `Thermal`, `StartCalibration`, `CancelCalibration`, `Calibration` | From the top: curve presets (every mode; choosing loads; the running one is "active"; delete with 8 s undo; stored by the service, optionally applied by Plasma Activity or by the service on plug/unplug), live line, mode selector, settings per fan, CurveEditor or duty slider with heat hint, sensors, "Advanced" (closed: hysteresis, rate limits and poll, or the calibration dialog) |
-| Power | `Power`, `SetPowerProfile` | AC state and the system power profile (power-profiles-daemon) |
+| Profiles | `Config`, `SetConfig`, `Power`, `SetPowerProfile` | Profiles (apply, save, delete with 8 s undo), below them AC state and the system power profile (power-profiles-daemon) |
 | Battery | `Power`, `Config`, `SetConfig`, `StartFullCharge`, `CancelFullCharge` | Info bar (with the time until empty, or until the limit while charging, at the current of now) + charge limit slider, "Charge full once" + rate limit with SoC threshold |
 
 The popup remembers, in the widget's settings, the sensors switched off (raw names, so new ones show), the time window and the tab shown last. Sensors have readable names (`js/SensorNames.js`); unknown ones keep the raw name, which is also the tooltip.
 
 The right-click menu (`ContextMenu.qml`) switches the fan mode, loads a preset and starts "Charge full once"; the tooltip names the fan mode and the running preset. Opening the menu asks for the state; the answer changes the entries in place, and only another set of entries (a new preset) makes them anew.
+
+### Profiles
+
+A profile (`profiles` in the settings: name, `fan` with mode, manual, curve and overrides, `power_profile`, `charge_limit_max_pct`) holds what the three pages set, under one name. The service only checks and keeps it; the widget applies it with the calls it has (`js/Profiles.js`), so nothing new runs as root:
+
+1. `SetConfig` with `fan` and `battery.charge_limit_max_pct`.
+2. Only if that worked, `SetPowerProfile`, when the profile has one, the system offers it and another is active.
+
+"active" is not stored: it is the profile whose settings are in effect (of equal ones the last chosen). Settings the fan mode does not use do not count, nor does "Charge full once". A profile without power profile matches any. Saving takes the current state, a name already used is overwritten. Profiles are not in the right-click menu. A service without `profiles` in its settings gets a note instead of the list.
 
 There is no in-popup "Settings" tab: system info, telemetry poll config, and the log viewer all live in the right-click **Configure...** dialog's "System Info" page instead (`ConfigSystemInfo.qml`), alongside the existing "General" page (`ConfigGeneral.qml`) — see "Settings live in one place" below for why.
 
@@ -177,7 +186,7 @@ The System style follows "brand-accented Kirigami": close to native Plasma, with
 - Brand accent `#E8DCC4` only for: icon mark fill in About/header, version badges
 - Canvas charts use `Kirigami.Theme.highlightColor` for the curve line, `Kirigami.Theme.disabledTextColor` for grid, `Kirigami.Theme.textColor` for labels and points
 - Sensor colors: by the sensor's place in the sensor list, the same on every page, HSL lightness tuned per light/dark color scheme (see `ColorGrading.sensorColor`)
-- Tab bar icons must be monochrome: use a real Breeze `*-symbolic` icon name via `icon.name` (auto-tints to match theme text color). Always use a real theme icon here, never a custom `icon.source` + custom `contentItem` — `icon.color` does **not** recolor an arbitrary `icon.source` on `QQC2.TabButton` (only named theme icons auto-tint), and a hand-built `contentItem` isn't measured by `QQC2.TabBar`'s width allocation the same way `icon`+`text` is, which visibly overflowed into the next tab when tried for Power. Search the installed Breeze theme (`find /usr/share/icons/breeze -iname '*<concept>*symbolic*'`) for a reasonable semantic fit before picking one; the tray icon (`icons/framewidge.svg`, `Kirigami.Icon { isMask: true }`) is a different, unrelated case — `Kirigami.Icon`'s masking is proven reliable, it's specifically `QQC2.TabButton`'s icon pipeline that doesn't support it
+- Tab bar icons must be monochrome: use a real Breeze `*-symbolic` icon name via `icon.name` (auto-tints to match theme text color). Always use a real theme icon here, never a custom `icon.source` + custom `contentItem` — `icon.color` does **not** recolor an arbitrary `icon.source` on `QQC2.TabButton` (only named theme icons auto-tint), and a hand-built `contentItem` isn't measured by `QQC2.TabBar`'s width allocation the same way `icon`+`text` is, which visibly overflowed into the next tab when tried for the former Power tab. Search the installed Breeze theme (`find /usr/share/icons/breeze -iname '*<concept>*symbolic*'`) for a reasonable semantic fit before picking one; the tray icon (`icons/framewidge.svg`, `Kirigami.Icon { isMask: true }`) is a different, unrelated case — `Kirigami.Icon`'s masking is proven reliable, it's specifically `QQC2.TabButton`'s icon pipeline that doesn't support it
 - **Style setting (System / Kante / Kante Light)**: `visualStyle` in `main.xml`, bound to `KanteStyle.kind` in `main.qml`. System is the default and renders the plain Plasma popup; Kante draws over it (skins, `KanteTabBar`, `KanteEmptyState`, `KantePlasma*` wrappers), never changes the platform controls. The Kante modules in `package/contents/ui` are vendored unchanged (a Plasma Store package cannot use import paths); elements Kante lacks are added to Kante, not built here. Kante 1.9 is vendored. In the Kante styles the fan curve is `KanteCurveEditor` (live sensor readings as `markers`, handles in text colors), the Sensors charts `KanteLineChart` (`axis`, hover read-out, lines colored by `KanteStyle.dataColor` in sensor-list order), the sensor list `KanteListRow`, its window choice `KanteSegmented` and the tray color bands `KanteBandSection` (`KanteBandEditor` with `pick`, converted from and to the stored thresholds by `ColorGrading.toKanteBands`/`fromKanteBands`); the offline commands are `KanteCommandBox`. System keeps the Canvas editor and charts (`HistoryChart.qml`) and `BandEditor`, which also holds the band state for the settings page.
 - The popup's width is fixed (`Layout.minimumWidth == maximumWidth == preferredWidth` in `FullRepresentation.qml`); only height is resizable, since the tab content (sliders, combo boxes, the curve graph) doesn't reflow sensibly when squeezed or stretched horizontally
 
@@ -255,8 +264,8 @@ Bus name `io.github.shrippen.FrameWidge`, object `/io/github/shrippen/FrameWidge
 | `Thermal()` | `temps` (name → °C), `fans` (name, rpm), `heat_guard` (too hot for the manual duty, the EC has the fans; since 1.5) | Live temps/RPMs, sensor discovery |
 | `ThermalHistory()` | samples `ts_ms`, `temps`, `rpms` | widgets up to 1.3 |
 | `ThermalHistorySince(x since_ms)` | the samples newer than `since_ms` | SensorsPage graph: first the window, then only new samples |
-| `Power()` | `battery` (sysfs plus EC charge limit and `full_charge`), `profile` (`active`, `available`) or null | PowerPage, BatteryPage, tray |
-| `SetPowerProfile(s)` | nothing; polkit | PowerPage |
+| `Power()` | `battery` (sysfs plus EC charge limit and `full_charge`), `profile` (`active`, `available`) or null | ProfilesPage, BatteryPage, tray |
+| `SetPowerProfile(s)` | nothing; polkit | ProfilesPage |
 | `StartCalibration()`, `CancelCalibration()` | nothing; polkit | CalibrationDialog; shown only from `Health().api` 3 (since 1.5) |
 | `Calibration()` | `{ state: idle, running, done or failed; duty_pct, progress_pct, error }`; asking keeps a calibration going | CalibrationDialog, every 500 ms |
 | `StartFullCharge()`, `CancelFullCharge()` | nothing; polkit | BatteryPage; shown only if `Power().battery` has `full_charge` (since 1.5) |

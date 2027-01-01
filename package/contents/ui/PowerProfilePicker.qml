@@ -6,12 +6,12 @@ import org.kde.kirigami as Kirigami
 
 import "Kante"
 
-// Power tab: the system's power profile from power-profiles-daemon (or
-// tuned-ppd), the same switch as in Plasma's battery applet. That daemon
+// The system's power profile from power-profiles-daemon (or tuned-ppd), the
+// same switch as in Plasma's battery applet, below the profiles. That daemon
 // owns governor, EPP and platform profile; the service only passes the
 // choice on (see DESIGN.md).
 ColumnLayout {
-    id: powerPage
+    id: picker
     spacing: Kirigami.Units.smallSpacing
 
     readonly property var battery: root.powerData ? root.powerData.battery : null
@@ -33,7 +33,7 @@ ColumnLayout {
     function choose(name) {
         if (name === activeProfile) return;
         pendingProfile = name;
-        root.setPowerProfile(name, function() { powerPage.pendingProfile = ""; });
+        root.setPowerProfile(name, function() { picker.pendingProfile = ""; });
     }
 
     Kirigami.FormLayout {
@@ -75,7 +75,7 @@ ColumnLayout {
         opacity: 0.6
     }
 
-    // --- Profiles ---
+    // --- Power profiles ---
     ColumnLayout {
         Layout.fillWidth: true
         Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -96,12 +96,10 @@ ColumnLayout {
             QQC2.RadioButton {
                 KanteCheckSkin { control: parent; shape: KanteCheckSkin.Shape.Radio }
                 required property string modelData
-                text: powerPage.profileLabel(modelData)
-                checked: powerPage.activeProfile === modelData
-                onClicked: powerPage.choose(modelData)
+                text: picker.profileLabel(modelData)
+                checked: picker.activeProfile === modelData
+                onClicked: picker.choose(modelData)
             }
         }
     }
-
-    Item { Layout.fillHeight: true }
 }

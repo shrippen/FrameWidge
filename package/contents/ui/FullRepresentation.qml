@@ -16,7 +16,7 @@ ColumnLayout {
     // Brand accent per DESIGN.md - reserved for the icon mark and small
     // live-status accents, everything else stays on Kirigami.Theme.*
     readonly property color brandAccent: "#E8DCC4"
-    // Selected tab (0 Sensors, 1 Fan, 2 Power, 3 Battery).
+    // Selected tab (0 Sensors, 1 Fan, 2 Profiles, 3 Battery).
     property alias currentTab: tabBar.currentIndex
 
     // Width is fixed: the tab content (sliders, ComboBoxes, curve graph)
@@ -129,7 +129,7 @@ ColumnLayout {
             id: kanteTabs
             Layout.fillWidth: true
             visible: KanteStyle.active
-            model: [i18n("Sensors"), i18n("Fan"), i18n("Power"), i18n("Battery")]
+            model: [i18n("Sensors"), i18n("Fan"), i18n("Profiles"), i18n("Battery")]
             onActivated: function(index) { tabBar.currentIndex = index; }
         }
 
@@ -170,16 +170,8 @@ ColumnLayout {
                 icon.name: "speedometer-symbolic"
             }
             QQC2.TabButton {
-                text: i18n("Power")
-                // A previous attempt shipped a custom SVG + a hand-built
-                // contentItem here because no "-symbolic" icon seemed to fit
-                // "power management" well; that custom contentItem caused
-                // its label to overlap the icon (TabBar's per-tab width
-                // allocation doesn't measure a custom contentItem the same
-                // way it measures icon+text). A real theme icon avoids the
-                // whole problem and happens to fit the tab's actual content
-                // (EPP/governor/TDP power *profiles*) better anyway.
-                icon.name: "battery-profile-balanced-symbolic"
+                text: i18n("Profiles")
+                icon.name: "bookmarks-symbolic"
             }
             QQC2.TabButton {
                 text: i18n("Battery")
@@ -253,7 +245,7 @@ ColumnLayout {
 
                 SensorsPage {}
                 FanPage {}
-                PowerPage {}
+                ProfilesPage {}
                 BatteryPage {}
             }
         }

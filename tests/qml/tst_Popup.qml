@@ -46,6 +46,8 @@ Item {
     function cancelFullCharge() { root.fullChargeCalls.push("cancel"); }
     property var fullChargeCalls: []
 
+    function i18nc(context, text, arg) { return text.replace("%1", arg); }
+
     // Plasma injects i18n().
     function i18n(text) {
         for (var i = 1; i < arguments.length; i++) {
@@ -250,6 +252,17 @@ Item {
             var page = row.find();
             verify(page.implicitWidth <= popup.fixedWidth, "needs " + page.implicitWidth + ", has " + popup.fixedWidth);
             root.thermalData = before;
+        }
+
+        // Long names elide; the page keeps the popup's width.
+        function test_longProfileName_staysInThePopup() {
+            var name = "A very long profile name that would never fit into one line of the popup";
+            root.saveConfig({ profiles: [{ name: name, fan: { mode: "disabled" } }] });
+            popup.currentTab = 2;
+            var page = findItem(popup, function(item) { return item.activeIndex !== undefined; });
+            tryVerify(function() { return page.profiles && page.profiles.length === 1; }, 2000);
+            wait(200);
+            verify(page.implicitWidth <= popup.fixedWidth, "needs " + page.implicitWidth + ", has " + popup.fixedWidth);
         }
 
         // framework-control stored 0 for a limit never set.
