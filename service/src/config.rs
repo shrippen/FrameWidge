@@ -28,6 +28,7 @@ pub struct Config {
     pub fan: FanConfig,
     pub battery: BatteryConfig,
     pub telemetry: TelemetryConfig,
+    pub profiles: Vec<Profile>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -132,6 +133,30 @@ pub struct Preset {
     pub power_source: Option<PowerSource>,
 }
 
+/// Fans, power profile and charge limit under one name. The service only keeps
+/// it; the widget applies it through SetConfig and SetPowerProfile.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Profile {
+    pub name: String,
+    #[serde(default)]
+    pub fan: ProfileFan,
+    /// One of power-profiles-daemon's; none: leaves it as it is.
+    #[serde(default)]
+    pub power_profile: Option<String>,
+    #[serde(default)]
+    pub charge_limit_max_pct: Option<Setting<u8>>,
+}
+
+/// The part of FanConfig a profile sets.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct ProfileFan {
+    pub mode: FanMode,
+    pub manual: Option<Manual>,
+    pub curve: Option<Curve>,
+    pub overrides: Vec<Override>,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum PowerSource {
@@ -210,7 +235,14 @@ impl Config {
             .curve
             .iter_mut()
             .chain(fan.overrides.iter_mut().filter_map(|o| o.curve.as_mut()))
-            .chain(fan.presets.iter_mut().map(|p| &mut p.curve));
+            .chain(fan.presets.iter_mut().map(|p| &mut p.curve))
+            .chain(self.profiles.iter_mut().flat_map(|p| {
+                let own = p.fan.overrides.iter_mut();
+                p.fan
+                    .curve
+                    .iter_mut()
+                    .chain(own.filter_map(|o| o.curve.as_mut()))
+            }));
         for curve in curves {
             for name in &mut curve.sensors {
                 *name = sensors::canonical(name);
@@ -225,29 +257,8 @@ impl Config {
             .iter()
             .chain(fan.overrides.iter().filter_map(|o| o.curve.as_ref()))
             .chain(fan.presets.iter().map(|p| &p.curve));
-        for curve in curves {
-            if curve
-                .points
-                .iter()
-                .any(|[t, d]| *t > PCT_MAX || *d > PCT_MAX)
-            {
-                return Err("curve points must be within 0..100".into());
-            }
-            if curve.rate_limit_pct_per_step == 0 || curve.rate_limit_down_pct_per_step == Some(0) {
-                return Err("rate limit must be at least 1".into());
-            }
-            if curve.poll_ms < POLL_MS_MIN {
-                return Err(format!("curve poll_ms must be at least {POLL_MS_MIN}"));
-            }
-        }
-
-        let manuals = fan
-            .manual
-            .iter()
-            .chain(fan.overrides.iter().filter_map(|o| o.manual.as_ref()));
-        if manuals.into_iter().any(|m| m.duty_pct > PCT_MAX) {
-            return Err("duty must be within 0..100".into());
-        }
+        check_curves(curves)?;
+        check_duties(&fan.manual, &fan.overrides)?;
 
         for (i, preset) in fan.presets.iter().enumerate() {
             if preset.name.trim().is_empty() {
@@ -264,18 +275,8 @@ impl Config {
             }
         }
 
-        if let Some(limit) = self
-            .battery
-            .charge_limit_max_pct
-            .as_ref()
-            .and_then(Setting::active)
-        {
-            if !(CHARGE_LIMIT_MIN..=CHARGE_LIMIT_MAX).contains(limit) {
-                return Err(format!(
-                    "charge limit must be within {CHARGE_LIMIT_MIN}..{CHARGE_LIMIT_MAX}"
-                ));
-            }
-        }
+        check_charge_limit(&self.battery.charge_limit_max_pct)?;
+        self.validate_profiles()?;
 
         if self
             .battery
@@ -287,6 +288,69 @@ impl Config {
 
         Ok(())
     }
+
+    /// A profile must hold nothing the same settings would be refused for.
+    fn validate_profiles(&self) -> Result<(), String> {
+        for (i, profile) in self.profiles.iter().enumerate() {
+            if profile.name.trim().is_empty() {
+                return Err("profile name must not be empty".into());
+            }
+            if self.profiles[i + 1..]
+                .iter()
+                .any(|p| p.name == profile.name)
+            {
+                return Err(format!("two profiles named {}", profile.name));
+            }
+
+            let fan = &profile.fan;
+            let own = fan.overrides.iter().filter_map(|o| o.curve.as_ref());
+            check_curves(fan.curve.iter().chain(own))?;
+            check_duties(&fan.manual, &fan.overrides)?;
+            check_charge_limit(&profile.charge_limit_max_pct)?;
+        }
+        Ok(())
+    }
+}
+
+fn check_curves<'a>(curves: impl Iterator<Item = &'a Curve>) -> Result<(), String> {
+    for curve in curves {
+        if curve
+            .points
+            .iter()
+            .any(|[t, d]| *t > PCT_MAX || *d > PCT_MAX)
+        {
+            return Err("curve points must be within 0..100".into());
+        }
+        if curve.rate_limit_pct_per_step == 0 || curve.rate_limit_down_pct_per_step == Some(0) {
+            return Err("rate limit must be at least 1".into());
+        }
+        if curve.poll_ms < POLL_MS_MIN {
+            return Err(format!("curve poll_ms must be at least {POLL_MS_MIN}"));
+        }
+    }
+    Ok(())
+}
+
+fn check_duties(all: &Option<Manual>, overrides: &[Override]) -> Result<(), String> {
+    let mut manuals = all
+        .iter()
+        .chain(overrides.iter().filter_map(|o| o.manual.as_ref()));
+    if manuals.any(|m| m.duty_pct > PCT_MAX) {
+        return Err("duty must be within 0..100".into());
+    }
+    Ok(())
+}
+
+fn check_charge_limit(limit: &Option<Setting<u8>>) -> Result<(), String> {
+    let Some(pct) = limit.as_ref().and_then(Setting::active) else {
+        return Ok(());
+    };
+    if !(CHARGE_LIMIT_MIN..=CHARGE_LIMIT_MAX).contains(pct) {
+        return Err(format!(
+            "charge limit must be within {CHARGE_LIMIT_MIN}..{CHARGE_LIMIT_MAX}"
+        ));
+    }
+    Ok(())
 }
 
 fn merge(dst: &mut Value, patch: &Value) {
@@ -481,6 +545,52 @@ mod tests {
         assert!(base
             .patched(&json!({ "fan": { "presets": [preset(" ", None)] } }))
             .is_err());
+    }
+
+    fn profile(name: &str, curve: Value, limit: u8) -> Value {
+        json!({ "name": name, "power_profile": "power-saver",
+                "fan": { "mode": "curve", "manual": { "duty_pct": 40 }, "curve": curve },
+                "charge_limit_max_pct": { "enabled": true, "value": limit } })
+    }
+
+    #[test]
+    fn profiles_are_kept_as_sent() {
+        let curve = json!({ "points": [[50, 60]], "sensors": ["APU"] });
+        let cfg = Config::default()
+            .patched(&json!({ "profiles": [profile("Quiet", curve, 80)] }))
+            .unwrap();
+        assert_eq!(cfg.fan, FanConfig::default(), "saving applies nothing");
+
+        let kept = &cfg.profiles[0];
+        assert_eq!(kept.power_profile.as_deref(), Some("power-saver"));
+        let curve = kept.fan.curve.as_ref().unwrap();
+        assert_eq!(curve.points, vec![[50, 60]]);
+        assert_eq!(curve.sensors, vec!["cpu@4c"], "old sensor name renamed");
+    }
+
+    #[test]
+    fn profiles_must_be_valid() {
+        let good = json!({ "points": [[50, 60]] });
+        let refused = |profiles: Value| {
+            Config::default()
+                .patched(&json!({ "profiles": profiles }))
+                .is_err()
+        };
+        assert!(refused(json!([
+            profile("A", good.clone(), 80),
+            profile("A", good.clone(), 80)
+        ])));
+        assert!(refused(json!([profile(" ", good.clone(), 80)])));
+        assert!(refused(json!([profile("A", good.clone(), 10)])));
+        assert!(refused(json!([profile(
+            "A",
+            json!({ "points": [[50, 160]] }),
+            80
+        )])));
+
+        let mut fast = profile("A", good, 80);
+        fast["fan"]["manual"]["duty_pct"] = json!(120);
+        assert!(refused(json!([fast])));
     }
 
     #[test]
