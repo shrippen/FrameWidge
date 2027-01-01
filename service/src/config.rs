@@ -568,6 +568,23 @@ mod tests {
         assert_eq!(curve.sensors, vec!["cpu@4c"], "old sensor name renamed");
     }
 
+    /// The file of a version before profiles: nothing in it may be lost.
+    #[test]
+    fn settings_without_profiles_load() {
+        let mut old = serde_json::to_value(Config::default()).unwrap();
+        old.as_object_mut().unwrap().remove("profiles").unwrap();
+        old["fan"]["mode"] = json!("curve");
+        old["battery"]["charge_limit_max_pct"] = json!({ "enabled": true, "value": 80 });
+
+        let cfg: Config = serde_json::from_value(old).unwrap();
+        assert!(cfg.profiles.is_empty());
+        assert_eq!(cfg.fan.mode, FanMode::Curve);
+        assert_eq!(
+            cfg.battery.charge_limit_max_pct.unwrap().active(),
+            Some(&80)
+        );
+    }
+
     #[test]
     fn profiles_must_be_valid() {
         let good = json!({ "points": [[50, 60]] });
