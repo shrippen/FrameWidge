@@ -53,7 +53,8 @@ impl Fans {
         match fan.mode {
             FanMode::Curve => true,
             FanMode::Manual => {
-                (!fan.overrides.is_empty() && self.fan_count.is_none()) || self.guard.due(fan)
+                (!fan.overrides.is_empty() && self.fan_count.is_none())
+                    || self.guard.due(fan, self.fan_count)
             }
             FanMode::Disabled => false,
         }
@@ -128,7 +129,7 @@ impl Fans {
     /// Leaves the fans to the EC while it is too hot for the manual duty.
     fn too_hot(&mut self, tool: &Tool, fan: &FanConfig, thermal: &Thermal) -> bool {
         let before = self.guard.hot();
-        let hot = self.guard.check(fan, thermal);
+        let hot = self.guard.check(fan, self.fan_count, thermal);
         // `release` forgets the duty, so it is set again once cool.
         if hot && (!before || self.auto_pending) {
             self.release(tool);
@@ -171,24 +172,16 @@ impl Fans {
     }
 
     fn manual(&mut self, tool: &Tool, fan: &FanConfig, fan_count: usize) {
-        let global = fan.manual.as_ref().map(|m| m.duty_pct.min(PCT_MAX));
-
         if fan.overrides.is_empty() {
             // Without a duty the fans are the EC's, see `has_gaps`.
-            if let Some(duty) = global {
+            if let Some(duty) = fan.manual_duty(0) {
                 self.apply(tool, Fan::All, duty);
             }
             return;
         }
 
         for i in 0..fan_count as u32 {
-            let own = fan
-                .overrides
-                .iter()
-                .find(|o| o.index == i)
-                .and_then(|o| o.manual.as_ref());
-            let duty = own.map(|m| m.duty_pct.min(PCT_MAX)).or(global);
-            if let Some(duty) = duty {
+            if let Some(duty) = fan.manual_duty(i) {
                 self.apply(tool, Fan::Index(i), duty);
             }
         }

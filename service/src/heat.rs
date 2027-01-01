@@ -25,18 +25,18 @@ pub struct Guard {
 
 impl Guard {
     /// Whether the next step should bring a temperature.
-    pub fn due(&self, fan: &FanConfig) -> bool {
-        applies(fan) && self.looked.is_none_or(|at| at.elapsed() >= LOOK_EVERY)
+    pub fn due(&self, fan: &FanConfig, fans: Option<usize>) -> bool {
+        applies(fan, fans) && self.looked.is_none_or(|at| at.elapsed() >= LOOK_EVERY)
     }
 
     /// Takes a reading, if there is one, and says whether the laptop is too
     /// hot for its fixed duty. Without a reading the last answer holds.
-    pub fn check(&mut self, fan: &FanConfig, thermal: &Thermal) -> bool {
-        if !applies(fan) {
+    pub fn check(&mut self, fan: &FanConfig, fans: Option<usize>, thermal: &Thermal) -> bool {
+        if !applies(fan, fans) {
             *self = Guard::default();
             return false;
         }
-        if self.due(fan) {
+        if self.due(fan, fans) {
             self.looked = Some(Instant::now());
         }
 
@@ -58,7 +58,9 @@ impl Guard {
 }
 
 /// A fixed duty the EC could raise. At full duty it could only slow down.
-fn applies(fan: &FanConfig) -> bool {
-    let own = fan.overrides.iter().filter_map(|o| o.manual.as_ref());
-    fan.mode == FanMode::Manual && fan.manual.iter().chain(own).any(|m| m.duty_pct < PCT_MAX)
+/// `fans`: how many there are, None while not known; then one is looked at.
+fn applies(fan: &FanConfig, fans: Option<usize>) -> bool {
+    let count = fans.unwrap_or(1) as u32;
+    fan.mode == FanMode::Manual
+        && (0..count).any(|i| fan.manual_duty(i).is_some_and(|d| d < PCT_MAX))
 }

@@ -54,6 +54,16 @@ pub struct FanConfig {
     pub presets: Vec<Preset>,
 }
 
+impl FanConfig {
+    /// The manual duty of one fan: its own, else the global one.
+    pub fn manual_duty(&self, index: u32) -> Option<u32> {
+        let own = self.overrides.iter().find(|o| o.index == index);
+        own.and_then(|o| o.manual.as_ref())
+            .or(self.manual.as_ref())
+            .map(|m| m.duty_pct.min(PCT_MAX))
+    }
+}
+
 impl Default for FanConfig {
     fn default() -> Self {
         FanConfig {

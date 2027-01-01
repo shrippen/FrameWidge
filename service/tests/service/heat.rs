@@ -102,3 +102,24 @@ fn guards_without_the_ec_driver_too() {
     fs::rename(s.dir.join("hot"), &tool).unwrap();
     s.wait_until(|| count(&s, "--autofanctrl") > autos);
 }
+
+#[test]
+fn full_duty_of_every_fan_stays_when_hot() {
+    // The global 50 % drives no fan here.
+    let s = Service::start(Setup {
+        name: "heat-full-own",
+        ..Setup::default()
+    });
+    s.set_config(
+        json!({ "fan": { "mode": "manual", "manual": { "duty_pct": 50 },
+        "overrides": [{ "index": 0, "manual": { "duty_pct": 100 } },
+                      { "index": 1, "manual": { "duty_pct": 100 } }] } }),
+    )
+    .unwrap();
+    s.wait_until(|| s.called("--fansetduty 0 100"));
+    let autos = count(&s, "--autofanctrl");
+    s.sys(SENSOR, "95000");
+    thread::sleep(LOOK);
+    assert_eq!(count(&s, "--autofanctrl"), autos);
+    assert_eq!(s.get("Thermal")["heat_guard"], false);
+}
