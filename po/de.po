@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FrameWidge\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 14:42+0100\n"
+"POT-Creation-Date: 2027-01-01 15:27+0100\n"
 "Language-Team: German\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -19,6 +19,12 @@ msgstr "Systeminfo"
 
 msgid "(unnamed activity)"
 msgstr "(Aktivität ohne Namen)"
+
+msgid "Advanced"
+msgstr "Erweitert"
+
+msgid "Advanced: %1"
+msgstr "Erweitert: %1"
 
 msgctxt "color band: everything above N"
 msgid "Above %1:"
@@ -336,6 +342,18 @@ msgstr ""
 msgid "%1°C → %2%"
 msgstr "%1 °C → %2 %"
 
+msgid "Hysteresis (°C):"
+msgstr "Hysterese (°C):"
+
+msgid "Rate limit (%/step):"
+msgstr "Max. %/Schritt:"
+
+msgid "Separate down rate:"
+msgstr "Absenkrate:"
+
+msgid "Poll (ms):"
+msgstr "Abfrage (ms):"
+
 msgid "Fan %1"
 msgstr "Lüfter %1"
 
@@ -383,73 +401,52 @@ msgstr ""
 msgid "So slow the laptop can get hot."
 msgstr "So langsam kann der Laptop heiß werden."
 
+msgid "Measure speeds"
+msgstr "Drehzahlen messen"
+
+msgid "Hysteresis, step size"
+msgstr "Hysterese, Schrittweite"
+
+msgid "Hysteresis, step size, polling"
+msgstr "Hysterese, Schrittweite, Abfrage"
+
 msgid "Measure speeds again…"
 msgstr "Drehzahlen neu messen …"
 
 msgid "Measure speeds…"
 msgstr "Drehzahlen messen …"
 
-msgid "Hysteresis (°C):"
-msgstr "Hysterese (°C):"
-
-msgid "Rate limit (%/step):"
-msgstr "Max. %/Schritt:"
-
-msgid "Separate down rate:"
-msgstr "Absenkrate:"
-
-msgid "Poll (ms):"
-msgstr "Abfrage (ms):"
-
 msgid "Preset:"
-msgstr "Vorlage:"
+msgstr "Preset:"
 
 msgid "(none selected)"
 msgstr "(keine gewählt)"
 
-msgid "Load"
-msgstr "Laden"
+msgctxt "fan curve preset"
+msgid "active"
+msgstr "aktiv"
 
-msgid "Save as…"
-msgstr "Speichern unter …"
+msgctxt "fan curve preset"
+msgid "changed"
+msgstr "geändert"
+
+msgid "Save…"
+msgstr "Speichern …"
 
 msgid "Delete preset"
-msgstr "Vorlage löschen"
+msgstr "Preset löschen"
+
+msgid "Preset “%1” deleted"
+msgstr "Preset „%1“ gelöscht"
+
+msgid "Undo"
+msgstr "Rückgängig"
 
 msgid "(unnamed)"
 msgstr "(ohne Namen)"
 
 msgid "Current activity: %1"
 msgstr "Aktuelle Aktivität: %1"
-
-msgid "Save Fan Curve Preset"
-msgstr "Lüfterkurve als Vorlage speichern"
-
-msgid ""
-"Saves the current curve, hysteresis, rate limit, and sensor selection under "
-"this name."
-msgstr ""
-"Speichert die aktuelle Kurve, Hysterese, Änderungsrate und Sensorauswahl "
-"unter diesem Namen."
-
-msgid "Preset name"
-msgstr "Name der Vorlage"
-
-msgid "Auto-apply on activity:"
-msgstr "Automatisch anwenden bei Aktivität:"
-
-msgid "(none)"
-msgstr "(keine)"
-
-msgid "Auto-apply on power source:"
-msgstr "Automatisch anwenden bei Stromquelle:"
-
-msgid ""
-"The service switches to this preset when the laptop is plugged in or "
-"unplugged, also while the widget is closed."
-msgstr ""
-"Der Dienst wechselt zu diesem Preset, wenn der Laptop ans Netz geht oder vom "
-"Netz getrennt wird, auch bei geschlossenem Widget."
 
 msgid "All"
 msgstr "Alle"
@@ -577,6 +574,35 @@ msgstr ""
 "Applet. Es setzt die Energievorgabe der CPU und das Plattformprofil der "
 "Firmware."
 
+msgid "Save Fan Curve Preset"
+msgstr "Lüfterkurve als Preset speichern"
+
+msgid ""
+"Saves the current curve, hysteresis, rate limit, and sensor selection under "
+"this name."
+msgstr ""
+"Speichert die aktuelle Kurve, Hysterese, Änderungsrate und Sensorauswahl "
+"unter diesem Namen."
+
+msgid "Preset name"
+msgstr "Name des Presets"
+
+msgid "Auto-apply on activity:"
+msgstr "Automatisch anwenden bei Aktivität:"
+
+msgid "(none)"
+msgstr "(keine)"
+
+msgid "Auto-apply on power source:"
+msgstr "Automatisch anwenden bei Stromquelle:"
+
+msgid ""
+"The service switches to this preset when the laptop is plugged in or "
+"unplugged, also while the widget is closed."
+msgstr ""
+"Der Dienst wechselt zu diesem Preset, wenn der Laptop ans Netz geht oder vom "
+"Netz getrennt wird, auch bei geschlossenem Widget."
+
 msgid "Sensors:"
 msgstr "Sensoren:"
 
@@ -607,6 +633,9 @@ msgid ""
 msgstr ""
 "Die CPU ist seit %2 Sekunden über %1 °C, jetzt %3 °C. Prüfe die Lüfterkurve "
 "und die Lüftungsschlitze."
+
+#~ msgid "Load"
+#~ msgstr "Laden"
 
 #~ msgid "Debug"
 #~ msgstr "Fehlersuche"

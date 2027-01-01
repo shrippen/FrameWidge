@@ -12,6 +12,7 @@ import "js/ColorGrading.js" as ColorGrading
 import "js/CurveMath.js" as CurveMath
 import "js/HeatHint.js" as HeatHint
 import "js/PerFan.js" as PerFan
+import "js/Presets.js" as Presets
 import "js/Readings.js" as Readings
 
 ColumnLayout {
@@ -77,39 +78,16 @@ ColumnLayout {
     property bool applyGuard: false // suppress re-apply while seeding from server state
 
     // --- Curve presets ---
-    // Stored by the service in fan.presets ({ name, curve, activity_id,
-    // power_source }): it applies a preset tagged with a power source by
-    // itself when the laptop is plugged in or unplugged. Activities are a
-    // session matter, so the widget switches those (ActivityPresets.qml).
+    // Stored by the service in fan.presets: it applies a preset tagged with a
+    // power source by itself when the laptop is plugged in or unplugged.
+    // Activities are a session matter, so the widget switches those
+    // (ActivityPresets.qml).
     property var presets: []
-    property int selectedPresetIndex: -1
-    readonly property var powerSources: ["", "ac", "battery"]
+    property alias selectedPresetIndex: presetRow.selectedIndex
 
     function persistPresets(updated) {
         presets = updated;
         root.saveConfig({ fan: { presets: updated } });
-    }
-
-    // activityId: an id from availableActivities or ""; powerSource: "ac", "battery" or "".
-    function saveCurrentAsPreset(name, activityId, powerSource) {
-        var preset = {
-            name: name,
-            curve: buildCurveConfig(),
-            activity_id: activityId || "",
-            power_source: powerSource || null
-        };
-        // One preset per power source: the new one takes the tag over.
-        var updated = presets.map(function(p) {
-            if (!powerSource || p.power_source !== powerSource) return p;
-            var untagged = Object.assign({}, p);
-            untagged.power_source = null;
-            return untagged;
-        });
-        var existingIndex = updated.findIndex(function(p) { return p.name === name; });
-        if (existingIndex >= 0) updated[existingIndex] = preset;
-        else updated.push(preset);
-        persistPresets(updated);
-        selectedPresetIndex = updated.findIndex(function(p) { return p.name === name; });
     }
 
     function applyPreset(index) {
@@ -127,64 +105,19 @@ ColumnLayout {
         applyMode();
     }
 
-    function deletePreset(index) {
-        if (index < 0 || index >= presets.length) return;
-        var updated = presets.slice();
-        updated.splice(index, 1);
-        persistPresets(updated);
-        selectedPresetIndex = -1;
-    }
-
     // Presets of FrameWidge 1.2 and older lived in the widget's KConfig
-    // (fanCurvePresetsJson, flat curve fields). Moved into the service once;
-    // a name the service already has wins.
+    // (fanCurvePresetsJson). Moved into the service once.
     function migrateLocalPresets(servicePresets) {
-        var local = [];
-        try {
-            local = JSON.parse(plasmoid.configuration.fanCurvePresetsJson || "[]");
-        } catch (e) {
-            local = [];
-        }
-        if (!Array.isArray(local) || local.length === 0) return;
-
-        var merged = servicePresets.slice();
-        local.forEach(function(p) {
-            if (!p.name || merged.some(function(s) { return s.name === p.name; })) return;
-            var curve = {
-                points: p.points || [],
-                hysteresis_c: p.hysteresis_c !== undefined ? p.hysteresis_c : 2,
-                rate_limit_pct_per_step: Math.max(1, p.rate_limit_pct_per_step || 100),
-                poll_ms: p.poll_ms || 2000,
-                sensors: p.sensors || []
-            };
-            if (p.rate_limit_down_enabled) curve.rate_limit_down_pct_per_step = p.rate_limit_down_pct_per_step;
-            merged.push({ name: p.name, curve: curve, activity_id: p.activity_id || "", power_source: null });
-        });
+        var merged = Presets.migrated(plasmoid.configuration.fanCurvePresetsJson, servicePresets);
+        if (!merged) return;
         root.saveConfig({ fan: { presets: merged } }, function(ok) {
             if (ok) plasmoid.configuration.fanCurvePresetsJson = "";
         });
     }
 
-    function powerSourceLabel(source) {
-        if (source === "ac") return i18n("Plugged in");
-        if (source === "battery") return i18n("On battery");
-        return "";
-    }
-
-    function activityNameFor(activityId) {
-        for (var i = 0; i < availableActivities.length; i++) {
-            if (availableActivities[i].id === activityId) return availableActivities[i].name;
-        }
-        return "";
-    }
-
-    // Known to ActivityPresets.qml, which switches also while this page does not exist.
-    readonly property var availableActivities: root.activityPresets.activities // [{id, name}]
-    readonly property string currentActivityId: root.activityPresets.currentActivityId
-
     Connections {
         target: root.activityPresets
-        function onSwitched(index) { selectedPresetIndex = index; }
+        function onSwitched(index) { presetRow.choose(index); }
     }
 
     Component.onCompleted: {
@@ -287,6 +220,27 @@ ColumnLayout {
         return cfg;
     }
 
+    // Hidden on a single fan's tab: a preset is for all fans. Auto has no tabs.
+    FanPresets {
+        id: presetRow
+        objectName: "fanPresets"
+        Layout.fillWidth: true
+        Layout.margins: Kirigami.Units.smallSpacing
+        visible: activeFan === PerFan.ALL || fanMode === "disabled"
+        enabled: configLoaded
+        presets: fanPage.presets
+        mode: activeFan === PerFan.ALL ? fanMode : "disabled"
+        // On a fan's tab the page shows that fan's curve.
+        curve: activeFan === PerFan.ALL || !root.configData ? buildCurveConfig() : root.configData.fan.curve
+        // Known to ActivityPresets.qml, which switches also while this page does not exist.
+        activities: root.activityPresets.activities
+        currentActivityId: root.activityPresets.currentActivityId
+        onLoadRequested: function(index) { applyPreset(index); }
+        onEdited: function(updated) { persistPresets(updated); }
+    }
+
+    Kirigami.Separator { Layout.fillWidth: true }
+
     // --- Live info ---
     RowLayout {
         Layout.fillWidth: true
@@ -319,8 +273,6 @@ ColumnLayout {
             opacity: 0.7
         }
     }
-
-    Kirigami.Separator { Layout.fillWidth: true }
 
     // --- Loading state ---
     RowLayout {
@@ -434,15 +386,6 @@ ColumnLayout {
         }
     }
 
-    KantePlasmaButton {
-        objectName: "calibrateButton"
-        Layout.leftMargin: Kirigami.Units.largeSpacing
-        visible: fanMode === "manual" && root.serviceApi >= Api.CALIBRATION_API
-        enabled: configLoaded
-        text: calibration ? i18n("Measure speeds again…") : i18n("Measure speeds…")
-        onClicked: calibrationDialog.open()
-    }
-
     CalibrationDialog {
         id: calibrationDialog
         onCalibrationDone: root.loadConfig()
@@ -504,84 +447,6 @@ ColumnLayout {
             }
         }
 
-        // Hysteresis, rate limits, poll: label | spin box pairs, two pairs
-        // per row when wide, one pair per row in the popup (432 px), where
-        // two pairs would push the page past its edge.
-        GridLayout {
-            Layout.fillWidth: true
-            columns: fanPage.width >= fanPage.wideControlsWidth ? 4 : 2
-            columnSpacing: Kirigami.Units.largeSpacing
-            rowSpacing: Kirigami.Units.smallSpacing
-
-            PlasmaComponents.Label { text: i18n("Hysteresis (°C):") }
-            QQC2.SpinBox {
-                KanteFieldSkin { control: parent }
-                from: 0
-                to: 20
-                value: hysteresisC
-                editable: true
-                onValueModified: {
-                    hysteresisC = value;
-                    applyMode();
-                }
-            }
-
-            PlasmaComponents.Label { text: i18n("Rate limit (%/step):") }
-            QQC2.SpinBox {
-                KanteFieldSkin { control: parent }
-                from: 1
-                to: 100
-                value: rateLimitPctPerStep
-                editable: true
-                onValueModified: {
-                    rateLimitPctPerStep = value;
-                    applyMode();
-                }
-            }
-
-            QQC2.CheckBox {
-                KanteCheckSkin { control: parent }
-                text: i18n("Separate down rate:")
-                checked: rateLimitDownEnabled
-                onToggled: {
-                    rateLimitDownEnabled = checked;
-                    applyMode();
-                }
-            }
-            QQC2.SpinBox {
-                KanteFieldSkin { control: parent }
-                from: 1
-                to: 100
-                value: rateLimitDownPctPerStep
-                enabled: rateLimitDownEnabled
-                editable: true
-                onValueModified: {
-                    rateLimitDownPctPerStep = value;
-                    applyMode();
-                }
-            }
-
-            // One interval for all fans, so not among a fan's own settings.
-            PlasmaComponents.Label {
-                visible: activeFan === PerFan.ALL
-                text: i18n("Poll (ms):")
-            }
-            QQC2.SpinBox {
-                objectName: "pollField"
-                visible: activeFan === PerFan.ALL
-                KanteFieldSkin { control: parent }
-                from: 100
-                to: 10000
-                stepSize: 100
-                value: pollMs
-                editable: true
-                onValueModified: {
-                    pollMs = value;
-                    applyMode();
-                }
-            }
-        }
-
         SensorPicker {
             Layout.fillWidth: true
             visible: availableSensors.length > 0
@@ -593,143 +458,49 @@ ColumnLayout {
             }
         }
 
-        // Presets
-        RowLayout {
-            Layout.fillWidth: true
-            visible: activeFan === PerFan.ALL
-            spacing: Kirigami.Units.smallSpacing
-
-            PlasmaComponents.Label { text: i18n("Preset:") }
-
-            QQC2.ComboBox {
-                KanteFieldSkin { control: parent }
-                id: presetCombo
-                Layout.fillWidth: true
-                model: presets.map(function(p) {
-                    var tags = [];
-                    if (p.activity_id) tags.push(activityNameFor(p.activity_id));
-                    if (p.power_source) tags.push(powerSourceLabel(p.power_source));
-                    return tags.length > 0 ? p.name + "  (→ " + tags.join(", ") + ")" : p.name;
-                })
-                currentIndex: selectedPresetIndex
-                enabled: presets.length > 0
-                displayText: currentIndex >= 0 ? currentText : i18n("(none selected)")
-                onActivated: function(index) { selectedPresetIndex = index; }
-            }
-
-            KantePlasmaButton {
-                icon.name: "dialog-ok-apply"
-                text: i18n("Load")
-                enabled: selectedPresetIndex >= 0
-                onClicked: applyPreset(selectedPresetIndex)
-            }
-
-            KantePlasmaButton {
-                icon.name: "document-save"
-                text: i18n("Save as…")
-                onClicked: {
-                    presetNameField.text = selectedPresetIndex >= 0 ? presets[selectedPresetIndex].name : "";
-                    savePresetDialog.open();
-                }
-            }
-
-            KantePlasmaButton {
-                icon.name: "edit-delete"
-                enabled: selectedPresetIndex >= 0
-                QQC2.ToolTip.text: i18n("Delete preset")
-                QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.delay: 500
-                onClicked: deletePreset(selectedPresetIndex)
-            }
-        }
-
-        PlasmaComponents.Label {
-            Layout.leftMargin: Kirigami.Units.smallSpacing
-            visible: currentActivityId.length > 0
-            text: i18n("Current activity: %1", activityNameFor(currentActivityId) || i18n("(unnamed)"))
-            opacity: 0.6
-            font.pointSize: Kirigami.Theme.smallFont.pointSize
-        }
     }
 
-    QQC2.Dialog {
-        id: savePresetDialog
-        title: i18n("Save Fan Curve Preset")
-        modal: true
-        standardButtons: QQC2.Dialog.Save | QQC2.Dialog.Cancel
-
-        // Kante look of the dialog (nothing in the System style).
-        readonly property QtObject kanteSkin: KanteDialogSkin { dialog: savePresetDialog }
-
-        onAboutToShow: {
-            // index 0 is the "no auto-activation" entry, so offset by one
-            var existingActivity = selectedPresetIndex >= 0 ? presets[selectedPresetIndex].activity_id : "";
-            var idx = 0;
-            for (var i = 0; i < availableActivities.length; i++) {
-                if (availableActivities[i].id === existingActivity) { idx = i + 1; break; }
-            }
-            activityCombo.currentIndex = idx;
-            var existingSource = selectedPresetIndex >= 0 ? presets[selectedPresetIndex].power_source : "";
-            powerSourceCombo.currentIndex = Math.max(0, powerSources.indexOf(existingSource || ""));
+    AdvancedSection {
+        id: advanced
+        objectName: "advanced"
+        readonly property bool canMeasure: fanMode === "manual" && root.serviceApi >= Api.CALIBRATION_API
+        Layout.fillWidth: true
+        Layout.leftMargin: Kirigami.Units.smallSpacing
+        Layout.rightMargin: Kirigami.Units.smallSpacing
+        visible: fanMode === "curve" || canMeasure
+        summary: {
+            if (fanMode === "manual") return i18n("Measure speeds");
+            if (activeFan !== PerFan.ALL) return i18n("Hysteresis, step size");
+            return i18n("Hysteresis, step size, polling");
         }
 
-        onAccepted: {
-            if (presetNameField.text.length === 0) return;
-            var activityId = activityCombo.currentIndex > 0 ? availableActivities[activityCombo.currentIndex - 1].id : "";
-            saveCurrentAsPreset(presetNameField.text, activityId, powerSources[powerSourceCombo.currentIndex]);
+        // Two pairs per row when wide; in the popup (432 px) they would push
+        // the page past its edge.
+        CurveSettings {
+            Layout.fillWidth: true
+            visible: fanMode === "curve"
+            enabled: editable
+            opacity: editable ? 1 : 0.4
+            columns: fanPage.width >= fanPage.wideControlsWidth ? 4 : 2
+            hysteresisC: fanPage.hysteresisC
+            rateLimitPctPerStep: fanPage.rateLimitPctPerStep
+            rateLimitDownEnabled: fanPage.rateLimitDownEnabled
+            rateLimitDownPctPerStep: fanPage.rateLimitDownPctPerStep
+            pollMs: fanPage.pollMs
+            // One interval for all fans, so not among a fan's own settings.
+            pollShown: activeFan === PerFan.ALL
+            onEdited: function(name, value) {
+                fanPage[name] = value;
+                applyMode();
+            }
         }
 
-        ColumnLayout {
-            spacing: Kirigami.Units.smallSpacing
-
-            PlasmaComponents.Label {
-                text: i18n("Saves the current curve, hysteresis, rate limit, and sensor selection under this name.")
-                wrapMode: Text.WordWrap
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 16
-                opacity: 0.7
-            }
-
-            QQC2.TextField {
-                KanteFieldSkin { control: parent }
-                id: presetNameField
-                Layout.fillWidth: true
-                placeholderText: i18n("Preset name")
-                onAccepted: savePresetDialog.accept()
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
-
-                PlasmaComponents.Label { text: i18n("Auto-apply on activity:") }
-
-                QQC2.ComboBox {
-                    KanteFieldSkin { control: parent }
-                    id: activityCombo
-                    Layout.fillWidth: true
-                    model: [i18n("(none)")].concat(availableActivities.map(function(a) { return a.name || i18n("(unnamed activity)"); }))
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
-
-                PlasmaComponents.Label {
-                    text: i18n("Auto-apply on power source:")
-                    HoverHandler { id: powerSourceHover }
-                    QQC2.ToolTip.visible: powerSourceHover.hovered
-                    QQC2.ToolTip.delay: 500
-                    QQC2.ToolTip.text: i18n("The service switches to this preset when the laptop is plugged in or unplugged, also while the widget is closed.")
-                }
-
-                QQC2.ComboBox {
-                    KanteFieldSkin { control: parent }
-                    id: powerSourceCombo
-                    Layout.fillWidth: true
-                    model: [i18n("(none)"), i18n("Plugged in"), i18n("On battery")]
-                }
-            }
+        KantePlasmaButton {
+            objectName: "calibrateButton"
+            visible: advanced.canMeasure
+            enabled: configLoaded
+            text: calibration ? i18n("Measure speeds again…") : i18n("Measure speeds…")
+            onClicked: calibrationDialog.open()
         }
     }
 

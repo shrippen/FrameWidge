@@ -9,6 +9,8 @@ import "../../package/contents/ui" as UI
 // functions FanPage actually touches - no real Plasmoid host required.
 Item {
     id: root
+    width: 432
+    height: 900
 
     property var configData: null
     property var thermalData: null
@@ -57,6 +59,7 @@ Item {
 
     TestCase {
         name: "FanPageLogic"
+        when: windowShown
         property var fanPage: null
 
         // A fresh FanPage per test avoids one test's mutation of shared
@@ -135,6 +138,8 @@ Item {
             compare(root.savedPatches[0].fan.curve.points, [[40, 0], [60, 70]]);
         }
 
+        function presetRow() { return findChild(fanPage, "fanPresets"); }
+
         function test_buildCurveConfig_includesDownRateWhenEnabled() {
             fanPage.rateLimitDownEnabled = true;
             fanPage.rateLimitDownPctPerStep = 33;
@@ -210,7 +215,7 @@ Item {
 
         function test_saveCurrentAsPreset_storesActivityMapping() {
             fanPage.curvePoints = [[30, 0], [70, 100]];
-            fanPage.saveCurrentAsPreset("Gaming", "activity-123");
+            presetRow().save("Gaming", "activity-123");
             compare(fanPage.presets.length, 1);
             compare(fanPage.presets[0].activity_id, "activity-123");
             compare(fanPage.presets[0].curve.points, [[30, 0], [70, 100]]);
@@ -218,8 +223,8 @@ Item {
         }
 
         function test_saveCurrentAsPreset_powerSourceMovesFromOtherPreset() {
-            fanPage.saveCurrentAsPreset("Quiet", "", "battery");
-            fanPage.saveCurrentAsPreset("Silent", "", "battery");
+            presetRow().save("Quiet", "", "battery");
+            presetRow().save("Silent", "", "battery");
             compare(fanPage.presets[0].power_source, null, "the service allows one preset per power source");
             compare(fanPage.presets[1].power_source, "battery");
         }
@@ -249,21 +254,21 @@ Item {
         }
 
         function test_saveCurrentAsPreset_withoutActivityStoresEmptyString() {
-            fanPage.saveCurrentAsPreset("Quiet", "");
+            presetRow().save("Quiet", "");
             compare(fanPage.presets[0].activity_id, "");
         }
 
         function test_saveCurrentAsPreset_overwritesByName() {
-            fanPage.saveCurrentAsPreset("Gaming", "activity-123");
+            presetRow().save("Gaming", "activity-123");
             fanPage.curvePoints = [[50, 50]];
-            fanPage.saveCurrentAsPreset("Gaming", "activity-456");
+            presetRow().save("Gaming", "activity-456");
             compare(fanPage.presets.length, 1, "saving under an existing name must replace it, not duplicate it");
             compare(fanPage.presets[0].activity_id, "activity-456");
         }
 
         function test_applyPreset_forcesCurveMode() {
             fanPage.fanMode = "manual";
-            fanPage.saveCurrentAsPreset("Gaming", "");
+            presetRow().save("Gaming", "");
             fanPage.fanMode = "manual"; // saving doesn't change mode; reset for the actual assertion
             fanPage.applyPreset(0);
             compare(fanPage.fanMode, "curve", "loading a curve preset only means something in curve mode");
@@ -271,16 +276,16 @@ Item {
 
         // ActivityPresets switched: the page shows which preset runs.
         function test_activitySwitch_selectsThePreset() {
-            fanPage.saveCurrentAsPreset("Gaming", "activity-123");
-            fanPage.selectedPresetIndex = -1;
+            presetRow().save("Gaming", "activity-123");
+            presetRow().chosenName = "";
             root.activityPresets.switched(0, {});
             compare(fanPage.selectedPresetIndex, 0);
         }
 
         function test_activityNameFor_looksUpAvailableActivities() {
             root.activityPresets.activities = [{ id: "a1", name: "Gaming" }, { id: "a2", name: "Work" }];
-            compare(fanPage.activityNameFor("a2"), "Work");
-            compare(fanPage.activityNameFor("missing"), "");
+            compare(presetRow().activityNameFor("a2"), "Work");
+            compare(presetRow().activityNameFor("missing"), "");
         }
 
         // Collects the visible spin boxes below `item` (duck-typed: SpinBox
@@ -305,6 +310,7 @@ Item {
             var popupWidth = 432;
             fanPage.width = popupWidth;
             root.configData = { fan: { mode: "curve", curve: { points: [[40, 0], [85, 100]], hysteresis_c: 2, rate_limit_pct_per_step: 20, poll_ms: 1000, sensors: [] } } };
+            openAdvanced();
             waitForRendering(fanPage);
 
             var boxes = spinBoxes(fanPage, []);
@@ -421,6 +427,7 @@ Item {
 
         function test_pollIntervalIsForAllFans() {
             twoFans([{ index: 1, curve: { points: [[20, 20]], hysteresis_c: 3, rate_limit_pct_per_step: 50, poll_ms: 200 } }], "curve");
+            openAdvanced();
             verify(findChild(fanPage, "pollField").visible);
             fanPage.showFan(1);
             verify(!findChild(fanPage, "pollField").visible, "the service steps all fans at one interval");
@@ -464,11 +471,217 @@ Item {
 
         function test_measuringNeedsTheNewService() {
             twoFans();
+            openAdvanced();
             var button = findChild(fanPage, "calibrateButton");
             verify(button.visible);
             root.serviceApi = 2;
             verify(!button.visible);
             root.serviceApi = 3;
+        }
+
+        // --- Presets at the top of the page ---
+
+        readonly property var quiet: ({ points: [[50, 20]], hysteresis_c: 2, rate_limit_pct_per_step: 100, poll_ms: 2000, sensors: ["CPU", "GPU"] })
+        readonly property var loud: ({ points: [[40, 60]], hysteresis_c: 2, rate_limit_pct_per_step: 100, poll_ms: 2000, sensors: [] })
+
+        // The page as the service seeds it, with Quiet and Loud saved.
+        function withPresets(mode, curve) {
+            root.configData = { fan: { mode: mode, curve: curve || loud, presets: [
+                { name: "Quiet", curve: quiet, activity_id: "a1", power_source: "battery" },
+                { name: "Loud", curve: loud, activity_id: "", power_source: null }
+            ] } };
+        }
+
+        function child(name) { return findChild(fanPage, name); }
+        function openAdvanced() { child("advancedToggle").clicked(); }
+        function names() { return fanPage.presets.map(function(p) { return p.name; }); }
+
+        function chooseInList(index) {
+            var combo = child("presetCombo");
+            combo.currentIndex = index;
+            combo.activated(index);
+        }
+
+        function test_presetsShownInEveryMode_data() {
+            return [{ tag: "disabled" }, { tag: "manual" }, { tag: "curve" }];
+        }
+
+        function test_presetsShownInEveryMode(row) {
+            withPresets(row.tag);
+            verify(child("presetCombo").visible);
+        }
+
+        function test_presetsOnlyForAllFans() {
+            twoFans([], "curve");
+            fanPage.showFan(1);
+            verify(!presetRow().visible);
+            fanPage.fanMode = "disabled"; // no fan tabs to go back with
+            verify(presetRow().visible);
+        }
+
+        function test_withoutPresets_listIsDisabled() {
+            root.configData = { fan: { mode: "curve", curve: loud, presets: [] } };
+            var combo = child("presetCombo");
+            verify(!combo.enabled);
+            compare(combo.displayText, "(none selected)");
+            verify(!child("deletePreset").enabled);
+        }
+
+        function test_choosingInTheListLoadsAtOnce() {
+            withPresets("manual");
+            chooseInList(0);
+            compare(fanPage.fanMode, "curve");
+            compare(lastPatch().fan.curve.points, [[50, 20]]);
+            compare(child("presetState").text, "active");
+        }
+
+        // After a restart of the widget, or a switch by the service.
+        function test_runningPresetIsShown() {
+            withPresets("curve");
+            compare(child("presetCombo").currentIndex, 1);
+            compare(child("presetState").text, "active");
+            withPresets("curve", quiet);
+            compare(child("presetCombo").currentIndex, 0);
+            compare(child("presetState").text, "active");
+        }
+
+        function test_closedListShowsTheNameAlone() {
+            withPresets("curve", quiet);
+            compare(child("presetCombo").displayText, "Quiet");
+            verify(child("presetCombo").currentText.indexOf("On battery") > 0, "the list names what applies it");
+        }
+
+        function test_noPresetRunsInOtherModes() {
+            withPresets("manual");
+            compare(child("presetCombo").currentIndex, -1);
+            compare(child("presetState").text, "");
+        }
+
+        function test_changedCurveIsNoLongerActive() {
+            withPresets("curve");
+            wait(0); // the page remembers the running preset
+            fanPage.curvePoints = [[40, 70]];
+            compare(child("presetState").text, "changed");
+            compare(child("presetCombo").currentIndex, 1, "its name stays for saving");
+        }
+
+        function test_equalCurves_lastChosenWins() {
+            withPresets("curve");
+            wait(0);
+            presetRow().save("Copy", "", "");
+            compare(child("presetCombo").currentIndex, 2);
+            chooseInList(1);
+            compare(child("presetCombo").currentIndex, 1);
+        }
+
+        function test_deleteAndUndo() {
+            withPresets("curve", loud);
+            wait(0);
+            chooseInList(0);
+            root.savedPatches = [];
+            child("deletePreset").clicked();
+            compare(names(), ["Loud"]);
+            compare(root.savedPatches.length, 1, "deleted at once, the running curve stays");
+            compare(root.savedPatches[0].fan.curve, undefined);
+            verify(child("undoLine").visible);
+            compare(child("undoText").text, "Preset “Quiet” deleted");
+
+            child("undoDelete").clicked();
+            compare(names(), ["Quiet", "Loud"]);
+            compare(fanPage.presets[0].activity_id, "a1");
+            compare(fanPage.presets[0].power_source, "battery");
+            compare(lastPatch().fan.presets.length, 2);
+            verify(!child("undoLine").visible);
+        }
+
+        function test_undo_newNamesakeStays() {
+            withPresets("curve");
+            presetRow().remove(0);
+            presetRow().save("Quiet", "", "");
+            verify(!child("undoLine").visible);
+            presetRow().undo();
+            compare(names(), ["Loud", "Quiet"]);
+            compare(fanPage.presets[1].curve.points, [[40, 60]]);
+        }
+
+        function test_undo_powerSourceTakenMeanwhile() {
+            withPresets("curve");
+            presetRow().remove(0);
+            presetRow().save("Loud", "", "battery");
+            presetRow().undo();
+            compare(names(), ["Quiet", "Loud"]);
+            compare(fanPage.presets[0].power_source, null);
+            compare(fanPage.presets[1].power_source, "battery");
+        }
+
+        function test_undoLineGoesAway() {
+            compare(presetRow().undoMs, 8000);
+            presetRow().undoMs = 50;
+            withPresets("curve");
+            presetRow().remove(0);
+            verify(child("undoLine").visible);
+            tryCompare(child("undoLine"), "visible", false, 2000);
+        }
+
+        function test_saveSuggestsTheChangedPresetsName() {
+            withPresets("curve", quiet);
+            wait(0);
+            fanPage.curvePoints = [[40, 70]];
+            child("savePreset").clicked();
+            compare(child("presetName").text, "Quiet");
+        }
+
+        // --- Advanced ---
+
+        function test_advancedStartsClosed() {
+            withPresets("curve");
+            var toggle = child("advancedToggle");
+            verify(toggle.visible);
+            compare(toggle.text, "Advanced");
+            compare(child("advancedSummary").text, "Hysteresis, step size, polling");
+            compare(toggle.Accessible.name, "Advanced: Hysteresis, step size, polling");
+            verify(!toggle.Accessible.checked);
+            verify(!child("pollField").visible);
+            openAdvanced();
+            verify(toggle.Accessible.checked);
+            verify(child("pollField").visible);
+        }
+
+        // A wider head was cut, or pushed the page past the popup (Kante capitals).
+        function test_advancedHeadIsWhole() {
+            fanPage.width = 432;
+            var modes = ["curve", "manual", "curve"];
+            for (var i = 0; i < modes.length; i++) {
+                withPresets(modes[i]);
+                waitForRendering(fanPage);
+                var toggle = child("advancedToggle");
+                tryVerify(function() { return toggle.width >= toggle.implicitWidth; }, 1000,
+                          modes[i] + ": " + toggle.width + " of " + toggle.implicitWidth);
+            }
+        }
+
+        function test_advancedByKeyboard_data() {
+            return [{ tag: "space", key: Qt.Key_Space }, { tag: "return", key: Qt.Key_Return }, { tag: "enter", key: Qt.Key_Enter }];
+        }
+
+        function test_advancedByKeyboard(row) {
+            withPresets("curve");
+            child("advancedToggle").forceActiveFocus();
+            keyClick(row.key);
+            verify(child("pollField").visible);
+            keyClick(row.key);
+            verify(!child("pollField").visible);
+        }
+
+        function test_advancedPerMode() {
+            withPresets("disabled");
+            verify(!child("advanced").visible);
+            withPresets("manual");
+            compare(child("advancedSummary").text, "Measure speeds");
+            verify(!child("calibrateButton").visible);
+            openAdvanced();
+            verify(child("calibrateButton").visible);
+            verify(!child("pollField").visible);
         }
     }
 }

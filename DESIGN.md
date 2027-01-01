@@ -97,7 +97,7 @@ Tabs instead of the web UI's side-by-side panels — a popup can't render four c
 | Tab | D-Bus methods | Notes |
 |-----|--------------|-------|
 | Sensors | `ThermalHistorySince` | Canvas-based line chart, sensor checkboxes, time window slider |
-| Fan | `Config`, `SetConfig`, `Thermal`, `StartCalibration`, `CancelCalibration`, `Calibration` | Mode selector, manual duty slider, CurveEditor, curve presets (stored by the service, optionally applied by Plasma Activity or by the service on plug/unplug), calibration dialog, settings per fan |
+| Fan | `Config`, `SetConfig`, `Thermal`, `StartCalibration`, `CancelCalibration`, `Calibration` | From the top: curve presets (every mode; choosing loads; the running one is "active"; delete with 8 s undo; stored by the service, optionally applied by Plasma Activity or by the service on plug/unplug), live line, mode selector, settings per fan, CurveEditor or duty slider with heat hint, sensors, "Advanced" (closed: hysteresis, rate limits and poll, or the calibration dialog) |
 | Power | `Power`, `SetPowerProfile` | AC state and the system power profile (power-profiles-daemon) |
 | Battery | `Power`, `Config`, `SetConfig`, `StartFullCharge`, `CancelFullCharge` | Info bar + charge limit slider, "Charge full once" + rate limit with SoC threshold |
 
@@ -112,6 +112,8 @@ The System Info KCM page is fully self-contained: it fetches its own data direct
 ### Fan curve presets and Activity auto-activation
 
 Saved fan curve presets (`fan.presets`: name, curve, Activity id, power source) are stored by the service. A preset tagged with a power source (`ac` or `battery`) is applied by the service itself when the laptop is plugged in or unplugged, also with the widget closed; it reacts to the change only, so a curve chosen by hand stays until the next plug event. One preset per power source. Up to 1.2 the presets lived in the widget's KConfig (`fanCurvePresetsJson`); `FanPage` moves them into the service once.
+
+The running preset is not stored: it is the one whose curve equals `fan.curve` in curve mode (`js/Presets.js`; missing fields count as the service's defaults, sensor order does not count), so it is also found after a restart or a switch by the service. Of equal ones the last chosen wins.
 
 A preset can optionally be tagged with a Plasma Activity id. `ActivityPresets.qml`, created by `main.qml`, loads it when that Activity becomes current, also with the popup never opened: it saves `fan.mode: curve` and the preset's `fan.curve`, other settings stay. Only a change switches; the first Activity reported (login, restart of Plasma) does not, so settings made by hand stay. A change before the service's settings are read is caught up once they are. This uses `org.kde.activities`' `ActivityModel`, tracked via an `Instantiator` (`id`/`name`/`current` roles) rather than any polling — verified empirically against `org.kde.ActivityManager`'s D-Bus API (`busctl --user call org.kde.ActivityManager /ActivityManager/Activities org.kde.ActivityManager.Activities CurrentActivity`) before shipping, since no documentation for this specific QML API surface was found. Auto-activation by *running program* was considered and explicitly rejected: a pure-QML plasmoid has no sanctioned way to enumerate processes without a native helper (which "No C++ / CMake build step" above rules out); the service could do it, but this was not requested.
 
