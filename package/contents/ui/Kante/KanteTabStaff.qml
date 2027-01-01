@@ -1,0 +1,893 @@
+import QtQuick
+import QtQuick.Shapes
+import "."
+
+/**
+ * Classic tablature (Kante 1.23, for Kontra): one line per string, fret numbers on the
+ * lines, bar lines, repeat signs and simple rhythm below the staff (stems, flags, beams
+ * within a beat, dots, the 3 of triplets). It pages line by line: the top line holds the current bar, the
+ * `systems - 1` lines below show what comes next, and the lines jump (no scrolling)
+ * when the current bar leaves the top line. The current note sits on a selection band;
+ * `cursor` adds a thin line at `position`.
+ *
+ *   strings, stringNames, lowStringOnTop   as KanteTabLane (string 0 = lowest; the
+ *                                          highest string on top by default)
+ *   stringColors as KanteTabLane (1.28): colours the string lines and the fret numbers of
+ *                pending notes (and of all notes in Quiet marks; in Full the state colour
+ *                wins); where missing KanteStyle.stringColor (the app's `stringPalette`)
+ *   notes        [{time, duration, beats, string, fret, state, label, cents}], sorted by time;
+ *                time and duration in seconds, beats = duration in quarter notes (1 a
+ *                quarter, 0.5 an eighth, 1.5 a dotted quarter). Notes with the same time
+ *                form a chord (one stem). state as KanteTabLane, "offpitch" (1.27) with
+ *                its `cents` beside the sign (`showCents`, Full marks)
+ *                technique, techniqueResult (1.31) as KanteTabLane: the tab sign beside the
+ *                fret number (KanteTechniqueMark), a ghost note's fret in parentheses (its
+ *                only sign, 1.37),
+ *                a dead note's (1.32, "dead") as x;
+ *                setTechniqueResult(index, result) changes a result without a new layout
+ *                "h" and "p" (1.88) stand between the note before on the same string and
+ *                their note; a covering sign moves, at last above the staff, which moves down; finger: the written fingering ("1".."4", "T"), below right of
+ *                the fret number
+ *   bars         bar start times in seconds, numbers or {time, number, repeatStart, repeatEnd,
+ *                endings}; number (Kante 1.28): the bar's label, e.g. the written bar number,
+ *                so unrolled repeats read "5, 6, 5, 6" (a number or a string; left out:
+ *                index + 1);
+ *                endings (Kante 1.28): the alternate endings (volta) the bar belongs to, as
+ *                written, e.g. [1] or [1, 2] (a single number n reads as [n]); left out or
+ *                [] for none. Bars in a row with the same endings share one bracket, numbered
+ *                "1." or "1., 2." at its start; it is closed on the right when its last bar
+ *                ends with a repeat sign (repeatEnd), else open (the last ending). A bracket
+ *                that runs on to the next line goes on there without number and hook. With
+ *                endings the staff moves down by the bracket row, without them the layout is
+ *                the old one;
+ *                section (Kante 1.50): the part that starts with the bar ("Refrain", "B", or
+ *                a list ["Refrain", "B"] → "Refrain · B"), a rehearsal mark
+ *                (KanteRehearsalMark) above the bar, cut short before the next mark on the
+ *                line. With sections the staff moves down by their row; screen readers hear
+ *                the part of the current bar ("Part Refrain · B", KanteStyle.partText)
+ *   position     the current time in seconds
+ *   barsPerSystem  bars per line, 0 = as many as fit (`minBarWidth` each)
+ *   systems      lines shown
+ *   fill, maxGrow  (1.81) the staff fills its height itself: as many lines as fit at
+ *                `lineSpacing` (no more than the piece needs), then the spacing grows until
+ *                they fill the height, up to `maxGrow` times (default 1.5); in a staff lower
+ *                than one line it shrinks. `systems` is not read then; `shownSystems` tells
+ *                the lines. Needs a height from outside (anchors or layout)
+ *   marks        Full, Quiet (fret numbers in the text colour, small muted signs) or Off;
+ *                setNoteState(index, state[, cents]) / resetStates() change states without a new
+ *                layout (each line is laid out once, the states are read live)
+ *   loopStart, loopEnd  loop range in seconds, -1 for none (1.35): a tint with bracket edges
+ *                as on KanteTabLane, one part per line; a loop that runs on to the next
+ *                line is open at the line end and goes on there without bracket. An edge
+ *                on a bar start or end sits on the bar line
+ *
+ * The state of a note shows above the staff as a KanteNoteMark and in the colour of
+ * its fret number. Each line is laid out once (not per frame): only the
+ * band and the cursor follow `position`. Rhythm glyphs (flags) come from Bravura
+ * (SMuFL, SIL OFL, fonts/OFL-Bravura.txt).
+ */
+Item {
+    id: staff
+
+    enum Marks {
+        Full,
+        Quiet,
+        Off
+    }
+
+    property int strings: 4
+    property var stringNames: ["E", "A", "D", "G"]
+    property bool lowStringOnTop: false
+    /** Colour per string, 0 = lowest (1.28); where missing KanteStyle.stringColor. */
+    property var stringColors: []
+    property var notes: []
+    property var bars: []
+    property real position: 0
+    /** Loop range in seconds, -1 for none (1.35). */
+    property real loopStart: -1
+    property real loopEnd: -1
+    property int barsPerSystem: 0
+    property int systems: 1
+    /** The notation this tablature stands under (1.86): KanteBassStaff with the same bars, bars
+     *  per line and width; set on both, a time has the same x in both. */
+    property var alignTo: null
+    /** Fill the height (1.81, see above). */
+    property bool fill: false
+    property real maxGrow: 1.5
+    property bool rhythm: true
+    property bool cursor: true
+    property real lineSpacing: KanteStyle.unit(14)
+    /** Labels (string names, bar numbers) grow with lines wider than the default, e.g. 1.5 times
+     *  in a presentation; below it they keep the label size, which stays readable (QA 28.10.). */
+    readonly property real labelScale: Math.max(1, ls / KanteStyle.unit(14))
+    property real minBarWidth: KanteStyle.unit(200)
+    /** Ground behind the fret numbers (they interrupt the string line). */
+    property color groundColor: KanteStyle.backgroundColor
+    property string accessibleName: qsTr("Tablature")
+    /** Text of the bar in the screen-reader description; %1 bar, %2 of. */
+    property string barText: qsTr("Bar %1 of %2")
+    /** Text of a bar's endings in the screen-reader description (1.28); %1 e.g. "1, 2". */
+    property string endingText: qsTr("Volta %1")
+    /**
+     * How note states show (Kante 1.24): Full (state colour and sign), Quiet (notes in the
+     * text colour, small muted signs that tell the state by shape: Kontra's play mode),
+     * Off (no states).
+     */
+    property int marks: KanteTabStaff.Marks.Full
+    /** Counts state changes made with setNoteState / resetStates (and new note lists). */
+    readonly property int stateRevision: noteState.revision
+    /** Cents beside the sign of an offpitch note (Kante 1.27), in Full marks. */
+    property bool showCents: true
+
+    // The states of the notes, apart from `notes` (see KanteNoteState).
+    KanteNoteState {
+        id: noteState
+        hidden: staff.marks === KanteTabStaff.Marks.Off
+    }
+
+    /** Sets how the technique of one note was played (Kante 1.31): "", "played", "other", "unheard". */
+    function setTechniqueResult(index, result) {
+        noteState.setTechniqueResult(index, result)
+    }
+    /** The technique result of note i: as set with setTechniqueResult, else from `notes`. */
+    function techniqueResultOf(i) {
+        return noteState.techniqueResultOf(i)
+    }
+    /** "Technique played 3, Other technique 1" over all notes (screen readers). Depends on stateRevision. */
+    function techniqueSummary(revision) {
+        return noteState.techniqueSummary(revision)
+    }
+
+    /**
+     * Sets the state of one note without reassigning `notes` (no new layout, only colours and
+     * signs). `cents` (optional, 1.27): how far an offpitch note was off; left out, the
+     * note's `cents` in `notes` holds.
+     */
+    function setNoteState(index, state, cents) {
+        noteState.setNoteState(index, state, cents)
+    }
+    /** Back to the states in `notes`. */
+    function resetStates() {
+        noteState.resetStates()
+    }
+    /** The cents of note i (offpitch): as set with setNoteState, else from `notes`; NaN for none. */
+    function centsOf(i) {
+        return noteState.centsOf(i)
+    }
+    /** The state of note i: as set with setNoteState, else from `notes`. */
+    function stateOf(i) {
+        return noteState.stateOf(i)
+    }
+    /** The state as shown: "pending" when marks are Off. Depends on stateRevision. */
+    function shownState(i, revision) {
+        return noteState.shownState(i, revision)
+    }
+    onNotesChanged: {
+        noteState.notes = notes
+        calm = true
+        calmTimer.restart()
+    }
+    // New notes get their states again from the app (Kontra transposes during a run): those
+    // marks stay still for a moment instead of all moving at once (review #155).
+    property bool calm: false
+    Timer { id: calmTimer; interval: 500; onTriggered: staff.calm = false }
+
+    /** Last note with time ≤ position, -1 before the first. */
+    readonly property int currentIndex: frame.lastAtOrBefore(notes, position)
+    readonly property var barList: normalizeBars(bars, notes)
+    readonly property int currentBar: frame.barAt(barList, position)
+    // The wanted spacing; `ls` is the one drawn (grown or shrunk in fill mode, 1.81).
+    readonly property real baseLs: Math.max(6, layoutSpacing)
+    // A line's height per unit of spacing: every row scales with it, the rehearsal mark too.
+    readonly property real lineUnits: (hasSections ? markProbe.implicitHeight / baseLs + 0.4 : 0)
+        + (hasEndings ? 1.6 : 0) + signLevels * 1.8 + 1.3 + 0.5 + (Math.max(1, strings) - 1) + (rhythm ? 3.2 : 0.8) + 0.4
+    // Bars per line at the wanted spacing; fill mode keeps them while the spacing grows, so
+    // the lines do not change with it (a grown header only narrows the bars a little).
+    readonly property int basePerSystem: barsPerSystem > 0 ? barsPerSystem
+        : Math.max(1, Math.floor((layoutSize.width - Math.round(baseNameMetrics.width + baseLs * 2.6)) / Math.max(1, layoutMinBarWidth)))
+    // Fill mode: the lines that fit, no more than the piece needs.
+    readonly property int fitSystems: Math.max(1, Math.min(Math.floor(layoutSize.height / (lineUnits * baseLs)),
+                                                           Math.ceil(barList.length / basePerSystem)))
+    /** Lines shown: `systems`, or in fill mode as many as fit (1.81). */
+    readonly property int shownSystems: fill ? fitSystems : Math.max(1, systems)
+    readonly property real ls: fill ? Math.max(6, Math.min(baseLs * maxGrow, layoutSize.height / (shownSystems * lineUnits)))
+                                    : baseLs
+    readonly property int perSystem: fill ? basePerSystem : barsPerSystem > 0 ? barsPerSystem
+        : Math.max(1, Math.floor((layoutSize.width - headerWidth) / Math.max(1, layoutMinBarWidth)))
+    readonly property int firstBar: Math.max(0, Math.floor(currentBar / perSystem) * perSystem)
+
+    readonly property real markRow: ls * 1.3
+    /** Any bar with endings: then a row for the volta brackets above the bar numbers. */
+    readonly property bool hasEndings: barList.some(function (b) { return b.endings.length > 0 })
+    readonly property real endingRow: hasEndings ? ls * 1.6 : 0
+    /** Any bar with a section: then a row for the rehearsal marks on top (1.50). */
+    readonly property bool hasSections: barList.some(function (b) { return b.section !== "" })
+    readonly property real sectionRow: hasSections ? markProbe.implicitHeight * ls / baseLs + ls * 0.4 : 0
+    readonly property int signLevels: notation.signLevels(notes)
+    readonly property real signRow: signLevels * ls * 1.8
+    readonly property real staffTop: sectionRow + endingRow + signRow + markRow + ls * 0.5
+    readonly property real staffHeight: (Math.max(1, strings) - 1) * ls
+    readonly property real systemHeight: staffTop + staffHeight + (rhythm ? ls * 3.2 : ls * 0.8) + ls * 0.4
+    /** What the header and a bar's padding need by themselves (see KanteStaffFrame). */
+    readonly property real ownHeaderWidth: Math.round(nameMetrics.width + ls * 2.6)
+    readonly property real ownPadRight: ls * 0.8
+    readonly property var gridInputs: [ls, barList]
+    readonly property real headerWidth: frame.sharedHeader
+    readonly property real barWidth: (layoutSize.width - headerWidth) / perSystem
+
+    implicitWidth: KanteStyle.unit(720)
+    // In fill mode the height comes from outside; one line at the wanted spacing.
+    implicitHeight: fill ? Math.ceil(lineUnits * baseLs) : Math.ceil(systemHeight * shownSystems)
+
+    /**
+     * Wait after the last change of size, spacing or bar width before laying out again
+     * (1.81), in ms: while a window is dragged the drawn lines stay, then they move to their
+     * new place once. 0 (default): at once.
+     */
+    property int settleMs: 0
+    /** The size the layout uses: the item's, taken over at once or `settleMs` after it changed. */
+    readonly property size layoutSize: frame.layoutSize
+    /** The spacing the layout uses: `lineSpacing`, taken over with the size (a new spacing that
+     *  comes with a resize, e.g. a presentation going full screen, lays out once). */
+    readonly property real layoutSpacing: frame.layoutSpacing
+    /** The bar width the layout uses: `minBarWidth`, taken over with the size too (it may
+     *  follow the spacing, e.g. `staffSpace * 18`). */
+    readonly property real layoutMinBarWidth: frame.layoutMinBarWidth
+    /** Shown long enough that its room has settled: before, a change of the room (a page still
+     *  laying out) lands at once instead of growing in (Kontra 12.11.). */
+    readonly property bool grown: frame.grown
+
+    // Line layouts by line index (1.81), kept by the frame: a line keeps its layout while it
+    // stays in view, so a page turn lays out only the line that comes in.
+    readonly property var lineCache: frame.lineCache
+    readonly property int lineRevision: frame.lineRevision
+    readonly property var emptyLayout: ({ lines: [], frets: [], marks: [], rects: [], flags: [], heads: [],
+                                          endings: [], sections: [], boxes: ({}) })
+    readonly property var lineInputs: [layoutSize, perSystem, ls, systemHeight, headerWidth, barWidth, staffTop,
+                                       notes, barList, strings, lowStringOnTop, rhythm, nameMetrics.font, frame.partnerInputs]
+
+    KanteStaffFrame {
+        id: frame
+        staff: staff
+        alignTo: staff.alignTo
+        width: staff.width
+        height: staff.height
+        spacing: staff.lineSpacing
+        minBarWidth: staff.minBarWidth
+        settleMs: staff.settleMs
+        perSystem: staff.perSystem
+        firstBar: staff.firstBar
+        headerWidth: staff.headerWidth
+        barWidth: staff.barWidth
+        systems: staff.shownSystems
+        barCount: staff.barList.length
+        inputs: staff.lineInputs
+        layoutLine: staff.layoutLine
+    }
+    function layoutLine(first, per) {
+        return computeLayout(first, per, layoutSize.width, ls, notes, barList, strings,
+                             lowStringOnTop, rhythm)
+    }
+    // The first lines at once: a staff shows its notes from the first frame.
+    Component.onCompleted: {
+        frame.takeSize()
+        frame.syncLines()
+        lineView.forceLayout()
+    }
+    Accessible.role: Accessible.Chart
+    Accessible.name: accessibleName
+    Accessible.description: {
+        let d = barText.arg(barList.length ? barList[currentBar].number : 1).arg(barList.length)
+        const cb = barList[currentBar]
+        const part = frame.times.partOf(barList, currentBar)
+        if (part !== "") {
+            d += ", " + KanteStyle.partText.arg(part)
+        }
+        if (cb && cb.endings.length > 0) {
+            d += ", " + endingText.arg(cb.endings.join(", "))
+        }
+        // notes can change before currentIndex follows (e.g. emptied while playing)
+        const n = currentIndex >= 0 && notes ? notes[currentIndex] : undefined
+        if (n) {
+            d += ", " + nameOf(Number(n.string) || 0) + " " + n.fret + " (" + KanteStyle.noteStateName(shownState(currentIndex, stateRevision)) + noteState.centsSuffix(currentIndex, stateRevision) + ")"
+        }
+        const t = techniqueSummary(stateRevision)
+        if (t !== "") {
+            d += ", " + t
+        }
+        return d
+    }
+
+    FontLoader { id: music; source: Qt.resolvedUrl("fonts/Bravura.otf") }
+    // The names at the wanted spacing: the bars per line must not depend on the grown one.
+    TextMetrics {
+        id: baseNameMetrics
+        font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize * Math.max(1, staff.baseLs / KanteStyle.unit(14)), true)
+        text: nameMetrics.text
+    }
+    TextMetrics {
+        id: nameMetrics
+        font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize * staff.labelScale, true)
+        text: {
+            var w = "M"
+            for (var s = 0; s < staff.strings; s++) {
+                if (staff.nameOf(s).length > w.length) {
+                    w = staff.nameOf(s)
+                }
+            }
+            return w
+        }
+    }
+
+    function stringColor(s) {
+        if (stringColors && s < stringColors.length && stringColors[s] !== undefined) {
+            return stringColors[s]
+        }
+        return KanteStyle.stringColor(s)
+    }
+    function nameOf(s) {
+        return stringNames && s < stringNames.length ? String(stringNames[s]) : String(s + 1)
+    }
+    /** Bars as [{time, end, repeatStart, repeatEnd, endings}]; one bar over all notes when none are given. */
+    function normalizeBars(list, ns) {
+        var out = []
+        for (var i = 0; list && i < list.length; i++) {
+            var b = list[i]
+            var o = typeof b === "object" && b !== null ? b : { time: b }
+            out.push({ time: Number(o.time) || 0, repeatStart: !!o.repeatStart, repeatEnd: !!o.repeatEnd,
+                       endings: endingsOf(o.endings), number: frame.barLabel(o, i),
+                       section: KanteStyle.rehearsalText(o.section), part: "" })
+        }
+        var lastEnd = 0
+        for (var k = 0; ns && k < ns.length; k++) {
+            lastEnd = Math.max(lastEnd, Number(ns[k].time) + Math.max(0, Number(ns[k].duration) || 0))
+        }
+        if (out.length === 0) {
+            out.push({ time: ns && ns.length ? Math.min(0, Number(ns[0].time)) : 0, repeatStart: false, repeatEnd: false,
+                       endings: [], number: "1", section: "", part: "" })
+        }
+        // The part in effect: this bar's section or the last one before it (1.50).
+        for (let p = 0; p < out.length; p++) {
+            out[p].part = frame.times.partAt(out, p, out[p].section)
+        }
+        for (var j = 0; j < out.length; j++) {
+            if (j + 1 < out.length) {
+                out[j].end = out[j + 1].time
+            } else {
+                var len = j > 0 ? out[j].time - out[j - 1].time : lastEnd - out[j].time
+                out[j].end = out[j].time + Math.max(len > 0 ? len : 2, lastEnd - out[j].time)
+            }
+        }
+        return out
+    }
+    function endingsOf(e) {
+        return notation.endingsOf(e)
+    }
+    function rowOf(s) {
+        return lowStringOnTop ? s : strings - 1 - s
+    }
+    /** x of time t in bar b on its line (padding left and right of the bar). */
+    function xOf(t, b) {
+        return frame.xOf(barList, t, b)
+    }
+    function padLeft(b) {
+        return ls * 1.2
+    }
+    /** True when time t lies in the loop range (1.35). */
+    function inLoop(t) {
+        return loopStart >= 0 && loopEnd > loopStart && t >= loopStart - 1e-6 && t < loopEnd - 1e-6
+    }
+    /** The loop on the line that starts at bar `first` (see KanteStaffFrame.cutLoop). */
+    function loopLayout(first, per, w, bl, from, to) {
+        return frame.cutLoop(first, per, w, bl, from, to, xOf)
+    }
+    KanteNotation { id: notation }
+    function rhythmOf(beats) {
+        return notation.rhythmOf(beats)
+    }
+
+    /** The layout of the line that starts at bar `first`; positions count within the line. */
+    function computeLayout(first, per, w, ls, ns, bl, nstr, lowTop, withRhythm) {
+        var L = { lines: [], frets: [], marks: [], rects: [], flags: [], heads: [], endings: [], sections: [], boxes: {} }
+        if (w <= 0 || bl.length === 0) {
+            return L
+        }
+        var last = Math.min(bl.length - 1, first + per - 1)
+        var stemW = Math.max(1, Math.round(ls * 0.1))
+        var beamH = Math.max(2, Math.round(ls * 0.28))
+        var c = { first: first, per: per, w: w, ls: ls, ns: ns, bl: bl, nstr: nstr, lowTop: lowTop, L: L, last: last,
+                  stemW: stemW, beamH: beamH, from: bl[first].time, to: bl[last].end }
+        layoutStaff(c)
+        layoutSections(c)
+        layoutEndings(c)
+        const onsets = layoutFrets(c)
+        layoutMarks(c, onsets)
+        if (!withRhythm) {
+            return L
+        }
+        layoutStems(c, onsets)
+        layoutBeams(c, onsets)
+        return L
+    }
+    /** Staff lines, bar lines and repeat dots. */
+    function layoutStaff(c) {
+        const first = c.first, ls = c.ls, bl = c.bl, nstr = c.nstr, lowTop = c.lowTop, L = c.L
+        const used = c.last - first + 1
+        const top = staffTop
+        const right = headerWidth + used * barWidth
+        for (var l = 0; l < nstr; l++) {
+            L.lines.push({ x: ownHeaderWidth - ls * 0.4, y: top + l * ls, w: right - ownHeaderWidth + ls * 0.4, h: 1, kind: "line",
+                           str: lowTop ? l : nstr - 1 - l })
+        }
+        L.heads.push({ y: top })
+        L.lines.push({ x: ownHeaderWidth - ls * 0.4, y: top, w: 1, h: staffHeight + 1, kind: "bar" })
+        for (var i = 0; i < used; i++) {
+            var bx = headerWidth + i * barWidth
+            var bar = bl[first + i]
+            L.lines.push({ x: bx + barWidth - 1, y: top, w: 1, h: staffHeight + 1, kind: "bar" })
+            L.heads.push({ y: sectionRow + endingRow + signRow, x: bx, number: bar.number })
+            if (bar.repeatStart) {
+                L.lines.push({ x: bx, y: top, w: Math.max(2, ls * 0.25), h: staffHeight + 1, kind: "bar" })
+                L.rects.push({ x: bx + ls * 0.5, y: 0, kind: "dots" })
+            }
+            if (bar.repeatEnd) {
+                L.lines.push({ x: bx + barWidth - Math.max(2, ls * 0.25), y: top, w: Math.max(2, ls * 0.25), h: staffHeight + 1, kind: "bar" })
+                L.rects.push({ x: bx + barWidth - ls * 0.75, y: 0, kind: "dots" })
+            }
+        }
+    }
+    /** Rehearsal marks. */
+    function layoutSections(c) {
+        c.L.sections = frame.sections(c.bl, c.first, c.last, c.ls * 0.2, c.ls * 0.5)
+    }
+    /** Volta brackets. */
+    function layoutEndings(c) {
+        const first = c.first, ls = c.ls, bl = c.bl, L = c.L, last = c.last
+        // Volta brackets: one per run of bars with the same endings, cut at the end of the line.
+        for (var eb = first; eb <= last; eb++) {
+            var key = bl[eb].endings.join(",")
+            if (key === "") {
+                continue
+            }
+            var runEnd = eb
+            while (runEnd + 1 <= last && bl[runEnd + 1].endings.join(",") === key) {
+                runEnd++
+            }
+            var starts = eb === 0 || bl[eb - 1].endings.join(",") !== key
+            var ends = runEnd + 1 >= bl.length || bl[runEnd + 1].endings.join(",") !== key
+            var ex0 = headerWidth + (eb - first) * barWidth
+            var ex1 = headerWidth + (runEnd - first + 1) * barWidth
+            L.endings.push({
+                x: ex0 + (starts ? ls * 0.25 : 0), w: ex1 - ex0 - (starts ? ls * 0.25 : 0) - (ends ? ls * 0.5 : 0),
+                y: sectionRow + ls * 0.3,
+                text: starts ? bl[eb].endings.map(function (n) { return n + "." }).join(", ") : "",
+                left: starts, right: ends && bl[runEnd].repeatEnd
+            })
+            eb = runEnd
+        }
+    }
+    /** Fret numbers of the notes on show; returns the onsets (notes at one time) for marks and rhythm. */
+    function layoutFrets(c) {
+        const ls = c.ls, ns = c.ns, bl = c.bl, nstr = c.nstr, L = c.L, from = c.from, to = c.to
+        var onsets = []
+        const before = notation.previousOnString(ns)
+        for (var i = 0; ns && i < ns.length; i++) {
+            var n = ns[i]
+            var t = Number(n.time)
+            if (t < from - 1e-6 || t >= to - 1e-6) {
+                continue
+            }
+            var b = frame.barAt(barList, t)
+            var x = xOf(t, b)
+            var str = Math.max(0, Math.min(nstr - 1, Number(n.string) || 0))
+            var y = staffTop + rowOf(str) * ls
+            var technique = n.technique ? String(n.technique) : ""
+            L.frets.push({ x: x, y: y, text: notation.fretText(n.fret, technique), index: i, label: n.label || "",
+                           str: str, technique: technique, time: t, fromX: notation.isLinked(technique) && L.boxes[before[i]] ? L.boxes[before[i]].x : NaN,
+                           finger: n.finger ? String(n.finger) : "" })
+            L.boxes[i] = { x: x }
+            var prev = onsets.length ? onsets[onsets.length - 1] : null
+            if (prev && Math.abs(prev.t - t) < 1e-3) {
+                prev.indices.push(i)
+                continue
+            }
+            onsets.push(notation.onsetOf(n, i, t, x, b, c.bl[b]))
+        }
+        notation.placeSigns(L.frets, { ls: ls, left: ownHeaderWidth - ls * 0.4, right: c.w, heads: L.heads, family: nameMetrics.font.family, scale: labelScale,
+            end: headerWidth + (c.last - c.first + 1) * barWidth, topRow: staffTop - ls * 1.8, levels: signLevels, markY: staffTop - ls * 1.15 })
+        return onsets
+    }
+    /** One state sign per onset. */
+    function layoutMarks(c, onsets) {
+        const L = c.L
+        for (var o = 0; o < onsets.length; o++) {
+            var on = onsets[o]
+            // One sign per onset (a chord shows its first non-pending state); hidden while pending.
+            L.marks.push({ x: on.x, y: sectionRow + endingRow + signRow + markRow / 2, indices: on.indices })
+        }
+    }
+    /** Stems and dots under the staff. */
+    function layoutStems(c, onsets) {
+        const ls = c.ls, L = c.L, stemW = c.stemW
+        for (var k = 0; k < onsets.length; k++) {
+            var e = onsets[k]
+            var y0 = staffTop + staffHeight + ls * 0.6
+            var y1 = y0 + ls * 2.1
+            e.y1 = y1
+            if (e.r.stem > 0) {
+                L.lines.push({ x: e.x - stemW / 2, y: e.r.stem === 1 ? y1 - ls * 1.0 : y0, w: stemW, h: e.r.stem === 1 ? ls * 1.0 : y1 - y0, kind: "stem" })
+            }
+            if (e.r.dot) {
+                L.lines.push({ x: e.x + ls * 0.35, y: y1 - ls * 0.45, w: Math.max(2, ls * 0.24), h: Math.max(2, ls * 0.24), kind: "stem" })
+            }
+        }
+    }
+    /** The second and third beam of a group, over the notes that have them. */
+    function layoutSubBeams(c, onsets, g, h) {
+        const ls = c.ls, L = c.L, stemW = c.stemW, beamH = c.beamH
+        for (var lv = 2; lv <= 3; lv++) {
+            var off = (lv - 1) * (beamH + Math.max(2, ls * 0.18))
+            for (var q = g; q <= h; q++) {
+                if (onsets[q].r.level < lv) {
+                    continue
+                }
+                var r = q
+                while (r + 1 <= h && onsets[r + 1].r.level >= lv) {
+                    r++
+                }
+                if (r > q) {
+                    L.lines.push({ x: onsets[q].x - stemW / 2, y: onsets[q].y1 - beamH - off, w: onsets[r].x - onsets[q].x + stemW, h: beamH, kind: "beam" })
+                } else {
+                    var stub = ls * 0.8
+                    var left = q === h
+                    L.lines.push({ x: left ? onsets[q].x - stub : onsets[q].x - stemW / 2, y: onsets[q].y1 - beamH - off, w: stub + stemW / 2, h: beamH, kind: "beam" })
+                }
+                q = r
+            }
+        }
+    }
+    /** Beams within a beat, flags for single short notes. */
+    function layoutBeams(c, onsets) {
+        const ls = c.ls, L = c.L, stemW = c.stemW, beamH = c.beamH
+        var g = 0
+        while (g < onsets.length) {
+            var h = g
+            if (onsets[g].r.level > 0) {
+                while (h + 1 < onsets.length && onsets[h + 1].r.level > 0 && onsets[h + 1].bar === onsets[g].bar
+                       && onsets[h + 1].beat === onsets[g].beat) {
+                    h++
+                }
+            }
+            notation.markTriplet(L.flags, onsets, g, h, ls)
+            if (h > g) {
+                var gx0 = onsets[g].x - stemW / 2, gx1 = onsets[h].x + stemW / 2
+                L.lines.push({ x: gx0, y: onsets[g].y1 - beamH, w: gx1 - gx0, h: beamH, kind: "beam" })
+                layoutSubBeams(c, onsets, g, h)
+            } else if (onsets[g].r.level > 0) {
+                L.flags.push({ x: onsets[g].x - stemW / 2, y: onsets[g].y1, glyph: ["", "", "", ""][onsets[g].r.level] })
+            }
+            g = h + 1
+        }
+    }
+
+    KanteRehearsalMark { id: markProbe; visible: false; text: "A"; pixelSize: staff.baseLs; Accessible.ignored: true }
+
+    // The lines shown, each with its notation (see KanteStaffLines).
+    KanteStaffLines {
+        id: lineView
+        owner: staff
+        room: frame
+        unit: staff.ls
+        delegate: KanteStaffLines.Line {
+            id: line
+            view: lineView
+
+            // Loop range (1.35), as high as the cursor, behind the staff so frets stay readable.
+            Repeater {
+                model: line.loops
+                delegate: KanteLoopBracket {
+                    required property var modelData
+                    x: modelData.x
+                    y: staff.staffTop - staff.ls * 0.8
+                    width: modelData.w
+                    height: staff.staffHeight + staff.ls * 1.6
+                    atStart: modelData.left
+                    atEnd: modelData.right
+                }
+            }
+
+            // Selection band behind the current note.
+            Rectangle {
+                readonly property var box: staff.currentIndex >= 0 ? line.lay.boxes[staff.currentIndex] : undefined
+                visible: box !== undefined
+                x: visible ? box.x - staff.ls * 0.8 : 0
+                y: visible ? staff.staffTop - staff.ls * 0.6 : 0
+                width: staff.ls * 1.6
+                height: staff.staffHeight + staff.ls * 1.2
+                color: KanteStyle.selectionColor
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: KanteStyle.focusColor }
+            }
+
+            // String lines: one rectangle per string and line.
+            Repeater {
+                model: line.lay.lines.filter(function (r) { return r.kind === "line" })
+                delegate: Rectangle {
+                    required property var modelData
+                    x: modelData.x
+                    y: modelData.y
+                    width: modelData.w
+                    height: modelData.h
+                    color: staff.stringColor(modelData.str)
+                    // On a light ground the string lines take their full colour: at 0.7 they missed 3:1
+                    // (1.51, a beamer in Kante Light).
+                    opacity: !(KanteStyle.active && KanteStyle.light) ? 0.7 : 1
+                }
+            }
+            // Bar lines, stems and beams as one shape (1.81): a page of hundreds of rectangles took
+            // 57 ms to turn (Kontra 12.11.).
+            Shape {
+                anchors.fill: parent
+                ShapePath {
+                    strokeWidth: -1
+                    strokeColor: "transparent"
+                    fillColor: KanteStyle.textColor
+                    PathSvg { path: notation.inkPath(line.lay.lines) }
+                }
+            }
+
+            // Repeat dots: in the spaces next to the middle of the staff.
+            Repeater {
+                model: line.lay.rects
+                delegate: Item {
+                    required property var modelData
+                    readonly property int spaces: Math.max(1, staff.strings - 1)
+                    readonly property real mid: staff.staffHeight / 2
+                    readonly property real d: spaces % 2 === 1 ? staff.ls : staff.ls / 2
+                    x: modelData.x
+                    y: staff.staffTop
+                    Repeater {
+                        model: 2
+                        delegate: Rectangle {
+                            required property int index
+                            width: Math.max(3, staff.ls * 0.32)
+                            height: width
+                            x: -width / 2
+                            y: (index === 0 ? parent.mid - parent.d : parent.mid + parent.d) - height / 2
+                            color: KanteStyle.textColor
+                        }
+                    }
+                }
+            }
+
+            // Volta brackets: a line over the bars of an ending, a hook down at its start (with the
+            // number) and, when the ending closes with a repeat sign, at its end.
+            Repeater {
+                model: line.lay.endings
+                delegate: Item {
+                    id: volta
+                    required property var modelData
+                    readonly property real stroke: Math.max(1, Math.round(staff.ls * 0.1))
+                    readonly property real hook: staff.endingRow - staff.ls * 0.5
+                    x: modelData.x
+                    y: modelData.y
+                    width: modelData.w
+                    height: hook
+                    Rectangle { width: parent.width; height: volta.stroke; color: KanteStyle.textColor }
+                    Rectangle { visible: volta.modelData.left; width: volta.stroke; height: volta.hook; color: KanteStyle.textColor }
+                    Rectangle { visible: volta.modelData.right; x: parent.width - width; width: volta.stroke; height: volta.hook; color: KanteStyle.textColor }
+                    KanteText {
+                        visible: text !== ""
+                        x: staff.ls * 0.35
+                        y: volta.stroke + staff.ls * 0.05
+                        text: volta.modelData.text
+                        color: KanteStyle.strongTextColor
+                        font.family: nameMetrics.font.family
+                        font.weight: Font.Bold
+                        font.pixelSize: Math.round(staff.ls * 0.8)
+                    }
+                }
+            }
+
+            // Rehearsal marks (1.50); the probe measures the row.
+            Repeater {
+                model: line.lay.sections
+                delegate: KanteRehearsalMark {
+                    required property var modelData
+                    x: modelData.x
+                    y: Math.round((staff.sectionRow - height) / 2)
+                    text: modelData.text
+                    pixelSize: staff.ls
+                    maximumWidth: modelData.maxW
+                    groundColor: staff.groundColor
+                    Accessible.ignored: true
+                }
+            }
+
+            // Line heads: string names and TAB; bar numbers.
+            Repeater {
+                model: line.lay.heads
+                delegate: Item {
+                    id: hd
+                    required property var modelData
+                    readonly property bool line: modelData.number === undefined
+                    Repeater {
+                        model: hd.line ? staff.strings : 0
+                        delegate: KanteText {
+                            required property int index
+                            objectName: "stringName"
+                            x: KanteStyle.unit(2)
+                            y: hd.modelData.y + staff.rowOf(index) * staff.ls - height / 2
+                            text: staff.nameOf(index)
+                            color: KanteStyle.mutedTextColor
+                            font: nameMetrics.font
+                        }
+                    }
+                    Column {
+                        visible: hd.line
+                        x: nameMetrics.width + staff.ls * 0.8
+                        y: hd.line ? hd.modelData.y + (staff.staffHeight - height) / 2 : 0
+                        spacing: -staff.ls * 0.25
+                        Repeater {
+                            model: ["T", "A", "B"]
+                            delegate: KanteText {
+                                required property string modelData
+                                text: modelData
+                                color: KanteStyle.strongTextColor
+                                font.family: KanteStyle.headingFont(10).family
+                                font.weight: Font.Bold
+                                font.pixelSize: Math.round(Math.min(staff.ls * 1.0, (staff.staffHeight + staff.ls) / 3))
+                            }
+                        }
+                    }
+                    KanteText {
+                        objectName: "barNumber"
+                        visible: !hd.line
+                        x: hd.line ? 0 : hd.modelData.x + KanteStyle.unit(2)
+                        y: hd.line ? 0 : hd.modelData.y
+                        text: hd.line ? "" : hd.modelData.number
+                        color: KanteStyle.mutedTextColor
+                        font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize * staff.labelScale, false)
+                    }
+                }
+            }
+
+            Repeater {
+                model: line.lay.frets
+                delegate: Rectangle {
+                    id: fretBox
+                    required property var modelData
+                    readonly property bool current: modelData.index === staff.currentIndex
+                    x: modelData.x - width / 2
+                    y: modelData.y - height / 2
+                    width: fret.implicitWidth + staff.ls * 0.3
+                    height: Math.round(staff.ls * 0.95)
+                    // In the loop the ground carries the loop tint (1.35).
+                    color: current ? "transparent"
+                         : staff.inLoop(modelData.time) ? Qt.tint(staff.groundColor, KanteStyle.tintHighlightColor) : staff.groundColor
+                    KanteText {
+                        id: fret
+                        anchors.centerIn: parent
+                        text: parent.modelData.text
+                        readonly property string st: staff.shownState(parent.modelData.index, staff.stateRevision)
+                        color: st === "pending" || staff.marks !== KanteTabStaff.Marks.Full
+                             ? (parent.current ? KanteStyle.strongTextColor : staff.stringColor(parent.modelData.str))
+                             : KanteStyle.noteStateColor(st)
+                        font.family: nameMetrics.font.family
+                        font.weight: parent.current ? Font.Bold : Font.Medium
+                        font.pixelSize: Math.round(staff.ls * 0.9)
+                    }
+                    // Technique sign above right of the fret number (1.31); a ghost note's parentheses
+                    // (and the x of several dead notes at once) are its sign, its result frames them (1.37). Built only for a note with a
+                    // technique, the label only with a label: most notes have neither (1.81).
+                    Loader {
+                        id: techniqueSlot
+                        readonly property bool ghost: fretBox.modelData.onNumber === true
+                        readonly property var place: fretBox.modelData.place
+                        active: (fretBox.modelData.technique || "") !== ""
+                        height: ghost ? fretBox.height : Math.round(staff.ls * 0.95)
+                        width: ghost ? fretBox.width : (item ? item.implicitWidth : 0)
+                        x: ghost || !place ? 0 : place.x - fretBox.x
+                        y: ghost || !place ? 0 : place.y - fretBox.y
+                        sourceComponent: KanteTechniqueMark {
+                            technique: fretBox.modelData.technique || ""
+                            signVisible: !techniqueSlot.ghost
+                            boxPlace: techniqueSlot.place && techniqueSlot.place.above ? KanteTechniqueMark.Box.Above : KanteTechniqueMark.Box.Beside
+                            result: noteState.shownTechniqueResult(fretBox.modelData.index, staff.stateRevision)
+                            color: staff.marks === KanteTabStaff.Marks.Quiet ? KanteStyle.mutedTextColor : resultColor
+                        }
+                    }
+                    // Written fingering (`finger`): small, below right of the fret number.
+                    Loader {
+                        active: fretBox.modelData.finger !== ""
+                        x: fretBox.width - staff.ls * 0.1
+                        y: fretBox.height / 2
+                        sourceComponent: KanteText {
+                            text: fretBox.modelData.finger
+                            color: KanteStyle.mutedTextColor
+                            font.family: nameMetrics.font.family
+                            font.weight: Font.Bold
+                            font.pixelSize: Math.round(staff.ls * 0.6)
+                        }
+                    }
+                    Loader {
+                        active: fretBox.modelData.label !== ""
+                        anchors.bottom: parent.top
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        sourceComponent: KanteText {
+                            text: fretBox.modelData.label
+                            color: KanteStyle.mutedTextColor
+                            font.family: nameMetrics.font.family
+                            font.pixelSize: Math.round(staff.ls * 0.6)
+                        }
+                    }
+                }
+            }
+
+            Repeater {
+                model: line.lay.marks
+                // A mark is built once its note has a state to show (1.81): before, every
+                // pending note of the page carried one. Built by a state change on a live line,
+                // it moves as a live mark would (A4); built with the line, it stays still.
+                delegate: Item {
+                    id: markSlot
+                    required property var modelData
+                    readonly property bool full: staff.marks === KanteTabStaff.Marks.Full
+                    // The first note of the onset that is not pending speaks for the chord.
+                    readonly property int shownIndex: {
+                        for (var k = 0; k < modelData.indices.length; k++) {
+                            if (staff.shownState(modelData.indices[k], staff.stateRevision) !== "pending") return modelData.indices[k]
+                        }
+                        return -1
+                    }
+                    property bool live: false
+                    Component.onCompleted: live = true
+                    width: Math.round(staff.ls * (full ? 0.95 : 0.7))
+                    height: width
+                    x: modelData.x - width / 2
+                    y: modelData.y - height / 2
+                    Loader {
+                        anchors.fill: parent
+                        active: markSlot.shownIndex >= 0
+                        onLoaded: {
+                            if (markSlot.live && !staff.calm) {
+                                item.play()
+                            }
+                        }
+                        sourceComponent: KanteNoteMark {
+                            visible: drawn
+                            noteState: markSlot.shownIndex >= 0 ? staff.shownState(markSlot.shownIndex, staff.stateRevision) : "pending"
+                            cents: markSlot.shownIndex >= 0 && staff.stateRevision >= 0 ? staff.centsOf(markSlot.shownIndex) : NaN
+                            showCents: staff.showCents && markSlot.full
+                            color: markSlot.full ? KanteStyle.noteStateColor(noteState) : KanteStyle.mutedTextColor
+                        }
+                    }
+                }
+            }
+
+            Repeater {
+                model: line.lay.flags
+                delegate: KanteText {
+                    required property var modelData
+                    x: modelData.x
+                    y: modelData.y - baselineOffset
+                    text: modelData.glyph
+                    color: KanteStyle.textColor
+                    font.family: music.font.family
+                    font.pixelSize: Math.round(staff.ls * 2.0)
+                }
+            }
+
+            // Cursor at `position`.
+            Rectangle {
+                readonly property int bar: staff.currentBar
+                visible: line.holdsBar && staff.cursor
+                x: visible ? Math.round(staff.xOf(staff.position, bar)) : 0
+                y: staff.staffTop - staff.ls * 0.8
+                width: Math.max(2, KanteStyle.unit(2))
+                height: staff.staffHeight + staff.ls * 1.6
+                color: KanteStyle.accentColor
+            }
+        }
+    }
+
+}

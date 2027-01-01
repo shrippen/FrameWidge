@@ -34,16 +34,17 @@ Item {
         anchors.centerIn: parent
         width: parent.width - KanteStyle.unit(32)
         spacing: KanteStyle.unit(8)
-        Text {
+        KanteText {
             Layout.alignment: Qt.AlignHCenter
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            text: empty.title
+            text: KanteStyle.caps(empty.title, font)
+            Accessible.name: empty.title
             color: KanteStyle.strongTextColor
             font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.3)
             wrapMode: Text.WordWrap
         }
-        Text {
+        KanteText {
             Layout.alignment: Qt.AlignHCenter
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter

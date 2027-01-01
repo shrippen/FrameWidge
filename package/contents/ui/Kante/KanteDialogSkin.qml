@@ -19,6 +19,14 @@ QtObject {
 
     required property var dialog
 
+    // Torn down, the Bindings here give nothing back. The skin goes with its dialog: as
+    // a child of the dialog's content it is deleted inside the popup's destructor, and a
+    // background, header or footer given back there went into the half-deleted popup
+    // (SIGSEGV in QQmlBind::~QQmlBind, lmix). Component.onDestruction comes before that.
+    property bool going: false
+    readonly property int restore: going ? Binding.RestoreNone : Binding.RestoreBindingOrValue
+    Component.onDestruction: going = true
+
     readonly property KanteScope scope: KanteScope { target: skin.dialog ? skin.dialog.contentItem : null }
 
     // Not a child: only handed to `background` while Kante is on.
@@ -33,7 +41,7 @@ QtObject {
         property: "background"
         value: skin.kanteBackground
         when: KanteStyle.themed && skin.dialog !== null
-        restoreMode: Binding.RestoreBindingOrValue
+        restoreMode: skin.restore
     }
 
     // Qt hides a replaced background and does not show it again when it comes back
@@ -58,9 +66,10 @@ QtObject {
     }
 
     // Title strip (a Kirigami.PromptDialog has none: it shows the title in its content): without it the platform's light strip stays on the dark card.
-    readonly property Item kanteHeader: QQC2.Label {
+    readonly property Item kanteHeader: KanteLabel {
         visible: !!skin.dialog && skin.dialog.title.length > 0
-        text: skin.dialog ? skin.dialog.title : ""
+        text: KanteStyle.caps(skin.dialog ? skin.dialog.title : "", font)
+        Accessible.name: skin.dialog ? skin.dialog.title : ""
         font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.2)
         color: KanteStyle.strongTextColor
         // No elide: the dialog takes its width from the title (implicitHeaderWidth), and an
@@ -77,7 +86,7 @@ QtObject {
         property: "header"
         value: skin.kanteHeader
         when: KanteStyle.themed && skin.dialog !== null && !skin.dialog.hasOwnProperty("subtitle")
-        restoreMode: Binding.RestoreBindingOrValue
+        restoreMode: skin.restore
     }
 
     // Standard buttons and, for a Kirigami.Dialog, its customFooterActions as Kante buttons.
@@ -101,6 +110,21 @@ QtObject {
                 spacing: Kirigami.Units.smallSpacing
                 padding: 0
                 background: null
+
+                // Qt connects these only when the box itself is the dialog's footer.
+                onAccepted: skin.dialog.accept()
+                onRejected: skin.dialog.reject()
+                onApplied: skin.dialog.applied()
+                onDiscarded: {
+                    skin.dialog.discarded()
+                    // As in the System style: Kirigami's dialogs stay open, Qt's close.
+                    if (skin.dialog.customFooterActions === undefined) {
+                        skin.dialog.close()
+                    }
+                }
+                onReset: skin.dialog.reset()
+                onHelpRequested: skin.dialog.helpRequested()
+
                 delegate: KanteButton {
                     Layout.alignment: Qt.AlignVCenter
                     emphasis: QQC2.DialogButtonBox.buttonRole === QQC2.DialogButtonBox.AcceptRole
@@ -128,6 +152,6 @@ QtObject {
         property: "footer"
         value: skin.kanteFooter
         when: KanteStyle.themed && skin.dialog !== null
-        restoreMode: Binding.RestoreBindingOrValue
+        restoreMode: skin.restore
     }
 }
