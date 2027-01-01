@@ -103,7 +103,7 @@ Tabs instead of the web UI's side-by-side panels — a popup can't render four c
 
 The popup remembers, in the widget's settings, the sensors switched off (raw names, so new ones show), the time window and the tab shown last. Sensors have readable names (`js/SensorNames.js`); unknown ones keep the raw name, which is also the tooltip.
 
-The right-click menu (`ContextMenu.qml`) switches the fan mode, loads a preset and starts "Charge full once"; the tooltip names the fan mode and the running preset. The entries are made anew only when they change, so a poll does not empty an open menu.
+The right-click menu (`ContextMenu.qml`) switches the fan mode, loads a preset and starts "Charge full once"; the tooltip names the fan mode and the running preset. Opening the menu asks for the state; the answer changes the entries in place, and only another set of entries (a new preset) makes them anew.
 
 ### Profiles
 

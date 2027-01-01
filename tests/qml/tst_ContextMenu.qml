@@ -128,8 +128,26 @@ Item {
             made.battery = { ac_present: true, percentage: 61, full_charge: false };
             made.config = config("curve");
             compare(actionsSpy.count, 0);
+        }
+
+        // Opening the menu asks for the state; the answer comes while it is open.
+        function test_newState_changesTheActionsInPlace() {
+            var made = menu(config("curve"), plugged);
+            var curve = action(made, "Fan: Curve");
+            var charge = action(made, "Charge full once");
+            action(made, "Fan: Manual (35%)").trigger(); // a click must not freeze the mark
+
             made.config = config("manual");
+            made.battery = { ac_present: false, percentage: 60, full_charge: false };
+            compare(actionsSpy.count, 0, "the same entries");
+            verify(!curve.checked);
             verify(action(made, "Fan: Manual (35%)").checked);
+            verify(!charge.enabled);
+
+            var fewer = config("manual");
+            fewer.fan.presets.pop();
+            made.config = fewer;
+            compare(actionsSpy.count, 1, "a preset less");
         }
 
         function test_modeText() {

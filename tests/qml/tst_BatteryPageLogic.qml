@@ -72,6 +72,8 @@ Item {
             shows(Object.assign({}, battery, { charging: true, discharging: false }), "about 1 h 30 min");
             compare(findChild(batteryPage, "timeLeft").Kirigami.FormData.label, "80% in:");
 
+            shows(Object.assign({}, battery, { remaining_capacity_mah: 1600 }), "about 2 h");
+
             root.powerData = { battery: Object.assign({}, battery, { discharging: false }) };
             verify(!findChild(batteryPage, "timeLeft").visible);
         }
