@@ -35,7 +35,7 @@ ColumnLayout {
     property int windowSeconds: UiMemory.minutes(plasmoid.configuration.historyMinutes) * 60
     property int telemetryPollMs: 0 // the service's; 0 until it answers
 
-    readonly property var series: SensorSeries.tempSeries(samples, hiddenSensors)
+    readonly property var series: SensorSeries.tempSeries(samples, selectedSensors)
     readonly property var speeds: SensorSeries.rpmSeries(samples)
     readonly property var sampleTimes: samples.map(function(s) { return s.ts_ms; })
     readonly property var fanKeys: Object.keys(speeds)
@@ -79,6 +79,13 @@ ColumnLayout {
         seedTelemetryConfig(root.configData);
         seedSensors(root.thermalData);
         fetchHistory();
+    }
+
+    // Until the first live reading the history says which sensors there are.
+    onSamplesChanged: {
+        if (availableSensors.length === 0 && samples.length > 0) {
+            availableSensors = Object.keys(samples[samples.length - 1].temps || {});
+        }
     }
 
     // Back on this tab: the chart missed the fetches while hidden.

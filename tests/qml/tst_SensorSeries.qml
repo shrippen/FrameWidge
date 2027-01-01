@@ -66,8 +66,8 @@ TestCase {
 
     function echo(text, arg) { return text.replace("%1", arg); }
 
-    function test_tempSeries_leavesOutHiddenSensors() {
-        var out = SensorSeries.tempSeries(samples, ["CPU"]);
+    function test_tempSeries_onlyTheNamedSensors() {
+        var out = SensorSeries.tempSeries(samples, ["GPU"]);
         compare(Object.keys(out), ["GPU"]);
         compare(out.GPU, [[1000, 30], [5000, 35]]);
     }

@@ -66,13 +66,13 @@ function scale(values) {
     return { min: min, max: min + span };
 }
 
-// One line per sensor not in `hidden`: { name: [[ts_ms, temp], ...] }.
-function tempSeries(samples, hidden) {
+// One line per sensor in `names`: { name: [[ts_ms, temp], ...] }.
+function tempSeries(samples, names) {
     var out = {};
     for (var i = 0; i < samples.length; i++) {
         var temps = samples[i].temps || {};
         for (var name in temps) {
-            if (hidden.indexOf(name) >= 0) {
+            if (names.indexOf(name) < 0) {
                 continue;
             }
             if (!out[name]) {

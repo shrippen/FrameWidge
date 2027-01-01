@@ -236,6 +236,19 @@ Item {
             }
         }
 
+        // The history may answer before the live readings, or instead of them.
+        function test_historyAlone_drawsItsSensors() {
+            hold([{ ts_ms: 1000, temps: ({ "cpu@4c": 50 }) }, { ts_ms: 2000, temps: ({ "cpu@4c": 52 }) }]);
+            compare(sensorsPage.availableSensors, [root.apu]);
+            compare(rows().length, 1);
+        }
+
+        function test_goneSensor_isOffTheAxisToo() {
+            hold([{ ts_ms: 1000, temps: ({ "cpu@4c": 50, "gpu@4d": 99 }) }, { ts_ms: 2000, temps: ({ "cpu@4c": 52 }) }]);
+            root.thermalData = { temps: { "cpu@4c": 52 } };
+            compare(Object.keys(sensorsPage.series), [root.apu]);
+        }
+
         function legends(item, found) {
             if (item.objectName === "fanLegend") found.push(item);
             for (var i = 0; i < item.children.length; i++) legends(item.children[i], found);
