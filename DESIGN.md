@@ -221,7 +221,7 @@ The install script offers three channels:
 
 The channel selection is interactive — the user picks `1/2/3` at install time. The script resolves the correct tag or branch via the GitHub API and downloads the matching tarball.
 
-**Current state**: Every release so far is stable (1.0 to 1.4.1); there is no pre-release, so Beta installs the latest stable one.
+**Current state**: Every release since 1.0 is stable. Without a pre-release Beta installs the latest stable one.
 
 ### AUR / copr
 
